@@ -562,11 +562,33 @@
                         </child>
                         <child>
                           <object class="AdwPreferencesGroup">
-                            <property name="title">Top bar</property>
+                            <property name="title">Appearance</property>
                             <child>
                               <object class="AdwSwitchRow" id="tray">
                                 <property name="title">Show an icon in the top bar</property>
                                 <property name="subtitle">Switch modes and see the battery without opening this window. Starts at login.</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwExpanderRow" id="glass">
+                                <property name="title">Glass mode</property>
+                                <property name="subtitle">The desktop shows through this window</property>
+                                <property name="show-enable-switch">True</property>
+                                <child>
+                                  <object class="AdwSpinRow" id="glass_opacity">
+                                    <property name="title">Opacity</property>
+                                    <property name="subtitle">Percent. Lower is clearer, higher is easier to read.</property>
+                                    <property name="adjustment">
+                                      <object class="GtkAdjustment">
+                                        <property name="lower">30</property>
+                                        <property name="upper">100</property>
+                                        <property name="step-increment">2</property>
+                                        <property name="page-increment">10</property>
+                                        <property name="value">78</property>
+                                      </object>
+                                    </property>
+                                  </object>
+                                </child>
                               </object>
                             </child>
                           </object>

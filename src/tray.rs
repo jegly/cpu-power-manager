@@ -29,11 +29,15 @@ pub fn socket_path() -> Option<PathBuf> {
     Some(PathBuf::from(dir).join("cpu-power-manager-tray.sock"))
 }
 
-fn autostart_path() -> Option<PathBuf> {
-    let config = std::env::var_os("XDG_CONFIG_HOME")
+/// The user's config folder, usually ~/.config.
+pub fn config_dir() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
-    Some(config.join("autostart/cpu-power-manager-tray.desktop"))
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))
+}
+
+fn autostart_path() -> Option<PathBuf> {
+    Some(config_dir()?.join("autostart/cpu-power-manager-tray.desktop"))
 }
 
 pub fn is_enabled() -> bool {

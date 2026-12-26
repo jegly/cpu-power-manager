@@ -1,5 +1,6 @@
 //! The window. Its layout is in resources/window.ui; this file fills it in.
 
+use crate::glass::Glass;
 use adw::prelude::*;
 use cpm::fan::{self, Level, Plan, Support};
 use cpm::sys::{Active, Battery, CpuTime, Hardware, Sys};
@@ -64,6 +65,8 @@ pub struct Ui {
     recorder: RefCell<Recorder>,
     /// Set while the message about closing is open or has been answered with Close.
     closing: Cell<bool>,
+    /// Holds the see-through window colour.
+    glass_css: gtk::CssProvider,
     cpu_history: History,
     power_history: History,
 }
@@ -104,6 +107,7 @@ impl Ui {
             was_discharging: Cell::new(false),
             recorder: RefCell::new(Recorder::default()),
             closing: Cell::new(false),
+            glass_css: gtk::CssProvider::new(),
             cpu_history: History::default(),
             power_history: History::default(),
         });
@@ -154,6 +158,7 @@ impl Ui {
         self.set_up_fan();
         self.set_up_tray();
         self.set_up_closing();
+        self.set_up_glass();
 
         let cpu_group: adw::PreferencesGroup = self.get("cpu_group");
         let model = glib::markup_escape_text(&self.sys.cpu_model());
@@ -320,6 +325,71 @@ impl Ui {
                 ui.toast(&format!("Could not change the icon: {error}"));
             }
         });
+    }
+
+    fn set_up_glass(self: &Rc<Self>) {
+        if let Some(display) = gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &self.glass_css,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+        let glass = Glass::load();
+        let row: adw::ExpanderRow = self.get("glass");
+        let opacity: adw::SpinRow = self.get("glass_opacity");
+        row.set_enable_expansion(glass.on);
+        // Switching it on also opens the row. Keep it closed at the start.
+        row.set_expanded(false);
+        opacity.set_value(f64::from(glass.opacity));
+        self.show_glass();
+
+        let ui = Rc::downgrade(self);
+        row.connect_enable_expansion_notify(move |_| {
+            if let Some(ui) = ui.upgrade() {
+                ui.glass_edited();
+            }
+        });
+        let ui = Rc::downgrade(self);
+        opacity.connect_value_notify(move |_| {
+            if let Some(ui) = ui.upgrade() {
+                ui.glass_edited();
+            }
+        });
+        let ui = Rc::downgrade(self);
+        adw::StyleManager::default().connect_high_contrast_notify(move |_| {
+            if let Some(ui) = ui.upgrade() {
+                ui.show_glass();
+            }
+        });
+    }
+
+    /// The glass mode the controls show.
+    fn glass(&self) -> Glass {
+        let row: adw::ExpanderRow = self.get("glass");
+        let opacity: adw::SpinRow = self.get("glass_opacity");
+        Glass {
+            on: row.enables_expansion(),
+            opacity: opacity.value().round() as u8,
+        }
+    }
+
+    fn show_glass(&self) {
+        let glass = self.glass();
+        // High contrast is there to make text easy to read, so it wins.
+        if glass.on && !adw::StyleManager::default().is_high_contrast() {
+            self.glass_css.load_from_string(&glass.css());
+            self.window.add_css_class("glassy");
+        } else {
+            self.window.remove_css_class("glassy");
+        }
+    }
+
+    fn glass_edited(&self) {
+        self.show_glass();
+        if let Err(error) = self.glass().save() {
+            self.toast(&format!("Could not save glass mode: {error}"));
+        }
     }
 
     // Saved choices
