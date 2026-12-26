@@ -48,13 +48,18 @@ pub fn set_enabled(enabled: bool) -> io::Result<()> {
             fs::create_dir_all(dir)?;
         }
         fs::write(&path, AUTOSTART)?;
-        // It exits by itself if it is already running.
-        let mut child = Command::new(PROGRAM).spawn()?;
-        std::thread::spawn(move || child.wait());
+        start()?;
     } else {
         fs::remove_file(&path)?;
         send(QUIT);
     }
+    Ok(())
+}
+
+/// Starts the icon. It exits by itself if it is already running.
+pub fn start() -> io::Result<()> {
+    let mut child = Command::new(PROGRAM).spawn()?;
+    std::thread::spawn(move || child.wait());
     Ok(())
 }
 

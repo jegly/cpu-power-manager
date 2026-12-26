@@ -144,6 +144,12 @@ jobs:
             kill "$pid"
             wait "$pid" || true
           done
+          # Quit in the top bar menu closes the window like this.
+          cpu-power-manager &
+          pid=$!
+          sleep 6
+          cpu-power-manager --quit
+          timeout 10 tail --pid="$pid" -f /dev/null
           EOF
           GSK_RENDERER=cairo GDK_BACKEND=x11 \
             xvfb-run -a -s '-screen 0 900x860x24' dbus-run-session -- sh shoot.sh

@@ -139,10 +139,15 @@ impl Recorder {
 }
 
 fn path() -> Option<PathBuf> {
+    Some(state_dir()?.join("usage"))
+}
+
+/// Where the app keeps its own notes for this user.
+pub fn state_dir() -> Option<PathBuf> {
     let state = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?;
-    Some(state.join("cpu-power-manager/usage"))
+    Some(state.join("cpu-power-manager"))
 }
 
 /// An estimate in words, rounded to 10 minutes because it is no more exact than that.
