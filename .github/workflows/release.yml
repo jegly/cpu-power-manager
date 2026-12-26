@@ -1,0 +1,96 @@
+# Publishes a release: Actions tab > Release > Run workflow.
+#
+# Builds the .deb and installs it on every supported Ubuntu first. Only if all of
+# that passes is the new version committed to main, tagged and published.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version like 2.1.0. Leave empty to bump it automatically."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - name: Only release from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Pick the main branch under Run workflow."
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: next
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          version=$(python3 .github/ci/version.py next "$WANTED")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing **$version**" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: deb
+          path: dist
+
+      - name: Check the package version
+        run: |
+          test "$(dpkg-deb --field dist/*.deb Version)" = "$VERSION-1"
+          cd dist && sha256sum ./*.deb | tee SHA256SUMS
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*.deb
+
+      # Both go up together or not at all. If main has moved on since the build
+      # started, this fails and nothing is published.
+      - name: Commit and tag the version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 .github/ci/version.py set "$VERSION"
+          git add Cargo.toml Cargo.lock assets debian
+          git diff --cached --quiet || git commit -m "Release $VERSION"
+          git tag -a "v$VERSION" -m "CPU Power Manager $VERSION"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSION"
+
+      - name: Publish
+        run: |
+          gh release create "v$VERSION" dist/*.deb dist/SHA256SUMS \
+            --verify-tag --title "CPU Power Manager $VERSION" --generate-notes

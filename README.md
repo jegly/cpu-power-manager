@@ -115,7 +115,7 @@ happens. **Reset to TLP Defaults** in the menu removes the app's settings.
 ## Build
 
 GitHub Actions builds, tests and packages every push. The package is under **Artifacts** on the run's page.
-Pushing a tag such as `v2.0.0` publishes a release.
+To publish a release, run the **Release** workflow from the Actions tab. It bumps the version by itself.
 
 To build it yourself, you need Rust 1.92 or newer:
 
