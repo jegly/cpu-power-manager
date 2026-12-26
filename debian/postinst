@@ -7,6 +7,10 @@ if [ "$1" = "configure" ]; then
     if [ -L "$old" ] && [ ! -e "$old" ]; then
         rm -f "$old" || true
     fi
+    # TLP's own package waits for the next restart.
+    if [ -d /run/systemd/system ] && systemctl is-enabled --quiet tlp.service; then
+        systemctl start tlp.service || true
+    fi
 fi
 
 #DEBHELPER#

@@ -30,8 +30,8 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
-        [] => open_window("power"),
-        ["--page", page] if PAGES.contains(page) => open_window(page),
+        [] => open_window(None),
+        ["--page", page] if PAGES.contains(page) => open_window(Some(page)),
         // Version 1 started itself like this at login. TLP does that job now.
         ["--minimized" | "-m"] => ExitCode::SUCCESS,
         ["status"] => {
@@ -55,25 +55,36 @@ fn main() -> ExitCode {
     }
 }
 
-fn open_window(page: &str) -> ExitCode {
+fn open_window(page: Option<&str>) -> ExitCode {
     let app = adw::Application::builder().application_id(APP_ID).build();
     // Keeps the window's state alive for as long as the app runs.
     let ui: Rc<RefCell<Option<Rc<ui::Ui>>>> = Rc::default();
 
     let slot = Rc::clone(&ui);
-    let page = page.to_string();
+    let first_page = page.unwrap_or("power").to_string();
     app.connect_activate(move |app| {
         if let Some(ui) = slot.borrow().as_ref() {
             ui.present();
             return;
         }
         let ui = ui::Ui::new(app);
-        ui.show_page(&page);
+        ui.show_page(&first_page);
         ui.present();
         *slot.borrow_mut() = Some(ui);
     });
 
+    let slot = Rc::clone(&ui);
+    let show_page = gio::ActionEntry::builder("show-page")
+        .parameter_type(Some(&String::static_variant_type()))
+        .activate(move |_: &adw::Application, _, page| {
+            let page = page.and_then(|page| page.get::<String>());
+            if let (Some(ui), Some(page)) = (slot.borrow().as_ref(), page) {
+                ui.show_page(&page);
+            }
+        })
+        .build();
     app.add_action_entries([
+        show_page,
         action("show-config", &ui, |ui| ui.show_config()),
         action("reset", &ui, |ui| ui.reset()),
         action("about", &ui, |ui| ui.show_about()),
@@ -82,6 +93,13 @@ fn open_window(page: &str) -> ExitCode {
             .build(),
     ]);
     app.set_accels_for_action("app.quit", &["<Control>q"]);
+
+    // With a window already open, that one has to change page.
+    if let Some(page) = page {
+        if app.register(gio::Cancellable::NONE).is_ok() && app.is_remote() {
+            app.activate_action("show-page", Some(&page.to_variant()));
+        }
+    }
 
     if app.run_with_args::<&str>(&[]) == glib::ExitCode::SUCCESS {
         ExitCode::SUCCESS

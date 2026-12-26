@@ -39,8 +39,8 @@ struct Snapshot {
     on_ac: bool,
     lines: Vec<String>,
     state: Option<State>,
-    /// `None` where the fan can't be controlled.
-    fan: Option<Plan>,
+    fan: Support,
+    plan: Plan,
 }
 
 impl Snapshot {
@@ -75,7 +75,8 @@ impl Snapshot {
             on_ac,
             lines,
             state: State::load(),
-            fan: (fan::support() == Support::Ready).then(Plan::load),
+            fan: fan::support(),
+            plan: Plan::load(),
         }
     }
 
@@ -109,13 +110,34 @@ impl Icon {
         )
     }
 
-    fn fan_menu(&self, plan: Plan) -> MenuItem<Self> {
+    /// What the Fan entry opens. `None` where there is no fan to control.
+    fn fan_menu(&self) -> Option<MenuItem<Self>> {
+        let entry = match self.now.fan {
+            Support::Missing => return None,
+            Support::Off => StandardItem {
+                label: "Turn On Fan Control…".into(),
+                activate: Box::new(|_: &mut Self, token| open_window(token, Some("fan"))),
+                ..Default::default()
+            }
+            .into(),
+            Support::NeedsRestart => note("Restart to finish turning it on"),
+            Support::Ready => self.fan_choices(self.now.plan),
+        };
+        let menu = Submenu {
+            label: "Fan".into(),
+            submenu: vec![entry],
+            ..Default::default()
+        };
+        Some(menu.into())
+    }
+
+    fn fan_choices(&self, plan: Plan) -> MenuItem<Self> {
         let selected = FAN_CHOICES.iter().position(|(_, choice)| match (choice, plan) {
             // Any curve set in the window counts as "By temperature".
             (Plan::Curve { .. }, Plan::Curve { .. }) => true,
             (choice, plan) => *choice == plan,
         });
-        let choices = radio(
+        radio(
             FAN_CHOICES.iter().map(|(label, _)| *label),
             selected,
             |icon: &mut Icon, index| {
@@ -125,13 +147,7 @@ impl Icon {
                     icon.send(Event::Run(args));
                 }
             },
-        );
-        Submenu {
-            label: "Fan".into(),
-            submenu: vec![choices],
-            ..Default::default()
-        }
-        .into()
+        )
     }
 }
 
@@ -186,14 +202,12 @@ impl ksni::Tray for Icon {
             }
             .into(),
         );
-        if let Some(plan) = self.now.fan {
-            menu.push(self.fan_menu(plan));
-        }
+        menu.extend(self.fan_menu());
         menu.push(MenuItem::Separator);
         menu.push(
             StandardItem {
                 label: "Open CPU Power Manager".into(),
-                activate: Box::new(|_: &mut Self, token| open_window(token)),
+                activate: Box::new(|_: &mut Self, token| open_window(token, None)),
                 ..Default::default()
             }
             .into(),
@@ -240,8 +254,11 @@ fn radio(
     .into()
 }
 
-fn open_window(token: Option<String>) {
+fn open_window(token: Option<String>, page: Option<&str>) {
     let mut command = Command::new("cpu-power-manager");
+    if let Some(page) = page {
+        command.args(["--page", page]);
+    }
     if let Some(token) = token {
         // Lets the window come to the front on Wayland.
         command.env("XDG_ACTIVATION_TOKEN", token);
