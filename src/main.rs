@@ -1,213 +1,196 @@
-mod app;
-mod backend;
-mod config;
-mod system;
 mod ui;
-mod utils;
-mod tray;
 
-use anyhow::Result;
-use clap::{Parser, Subcommand};
-use env_logger::Env;
-use gtk4::prelude::*;
-use gtk4::Application;
+use adw::prelude::*;
+use cpm::client;
+use cpm::fan::{self, Plan, Support};
+use cpm::sys::Sys;
+use cpm::tlp::{self, Mode, Source, State};
+use gtk::{gio, glib};
+use std::cell::RefCell;
+use std::process::ExitCode;
+use std::rc::Rc;
 
-const APP_ID: &str = "com.cpupowermanager.App";
+pub const APP_ID: &str = "com.cpupowermanager.App";
 
-#[derive(Parser)]
-#[command(name = "cpu-power-manager")]
-#[command(about = "Advanced CPU Power Management Tool", long_about = None)]
-struct Cli {
-    #[command(subcommand)]
-    command: Option<Commands>,
+const PAGES: [&str; 5] = ["power", "battery", "monitor", "fan", "tuning"];
 
-    /// Enable debug logging
-    #[arg(short, long)]
-    debug: bool,
+const USAGE: &str = "Usage:
+  cpu-power-manager                        Open the window
+  cpu-power-manager --page <name>          Open it on one of its pages:
+                                           power, battery, monitor, fan, tuning
+  cpu-power-manager status                 Show modes, battery and active settings
+  cpu-power-manager set <battery|ac> <performance|balanced|saver|max>
+  cpu-power-manager fan auto               Let the laptop control the fan
+  cpu-power-manager fan fixed <1-8>        1 is slowest, 8 is full speed
+  cpu-power-manager fan curve <start> <top>  Speed up between two temperatures (°C)
+  cpu-power-manager --version
+  cpu-power-manager --help";
 
-    /// Start minimized to system tray
-    #[arg(short, long)]
-    minimized: bool,
-}
-
-#[derive(Subcommand)]
-enum Commands {
-    /// Show current CPU status
-    Status,
-    /// Set CPU governor
-    SetGovernor { governor: String },
-    /// Set CPU frequency (in MHz)
-    SetFrequency { frequency: u32 },
-    /// Enable/disable turbo boost
-    SetTurbo { enabled: bool },
-    /// Apply a profile
-    ApplyProfile { name: String },
-    /// Start the background service
-    Service,
-    /// Show version information
-    Version,
-}
-
-fn main() -> Result<()> {
-    let cli = Cli::parse();
-
-    let log_level = if cli.debug { "debug" } else { "info" };
-    env_logger::Builder::from_env(Env::default().default_filter_or(log_level)).init();
-
-    log::info!("Starting CPU Power Manager v{}", env!("CARGO_PKG_VERSION"));
-
-    if let Some(command) = cli.command {
-        return handle_cli_command(command);
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match args.as_slice() {
+        [] => open_window("power"),
+        ["--page", page] if PAGES.contains(page) => open_window(page),
+        // Version 1 started itself like this at login. TLP does that job now.
+        ["--minimized" | "-m"] => ExitCode::SUCCESS,
+        ["status"] => {
+            print_status();
+            ExitCode::SUCCESS
+        }
+        ["set", source, mode] => set_mode(source, mode),
+        ["fan", plan @ ..] => set_fan(plan),
+        ["--version" | "-V" | "version"] => {
+            println!("CPU Power Manager {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        ["--help" | "-h"] => {
+            println!("{USAGE}");
+            ExitCode::SUCCESS
+        }
+        _ => {
+            eprintln!("{USAGE}");
+            ExitCode::FAILURE
+        }
     }
+}
 
-    let app = Application::builder().application_id(APP_ID).build();
+fn open_window(page: &str) -> ExitCode {
+    let app = adw::Application::builder().application_id(APP_ID).build();
+    // Keeps the window's state alive for as long as the app runs.
+    let ui: Rc<RefCell<Option<Rc<ui::Ui>>>> = Rc::default();
 
-    app.connect_startup(|_| {
-        log::info!("Application startup");
-    });
-
-    let minimized = cli.minimized;
+    let slot = Rc::clone(&ui);
+    let page = page.to_string();
     app.connect_activate(move |app| {
-        setup_css();
-        // Apply saved UI scale
-        if let Ok(cfg_mgr) = config::ConfigManager::new() {
-            apply_ui_scale(&cfg_mgr.get_config().general.ui_scale.clone());
+        if let Some(ui) = slot.borrow().as_ref() {
+            ui.present();
+            return;
         }
-        log::info!("Application activate");
-        let window = app::AppWindow::new(app);
-
-        // Spawn system tray — fails gracefully if no DBus session bus (e.g. sudo without -E)
-        tray::spawn(window.window_handle());
-
-        if !minimized {
-            window.present();
-        }
+        let ui = ui::Ui::new(app);
+        ui.show_page(&page);
+        ui.present();
+        *slot.borrow_mut() = Some(ui);
     });
 
-    app.run();
-    Ok(())
+    app.add_action_entries([
+        action("show-config", &ui, |ui| ui.show_config()),
+        action("reset", &ui, |ui| ui.reset()),
+        action("about", &ui, |ui| ui.show_about()),
+        gio::ActionEntry::builder("quit")
+            .activate(|app: &adw::Application, _, _| app.quit())
+            .build(),
+    ]);
+    app.set_accels_for_action("app.quit", &["<Control>q"]);
+
+    if app.run_with_args::<&str>(&[]) == glib::ExitCode::SUCCESS {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }
 
-fn handle_cli_command(command: Commands) -> Result<()> {
-    use backend::cpu::CpuManager;
-
-    let cpu_manager = CpuManager::new()?;
-
-    match command {
-        Commands::Status => {
-            println!("CPU Status:");
-            let info = cpu_manager.get_cpu_info()?;
-            println!("  Model: {}", info.model);
-            println!("  Cores: {}", info.core_count);
-            println!("  Governor: {}", cpu_manager.get_governor(0)?);
-            println!("  Frequencies:");
-            for (core, freq) in cpu_manager.get_all_frequencies()?.iter().enumerate() {
-                println!("    Core {}: {} MHz", core, freq);
+/// A menu action that works on the window.
+fn action(
+    name: &str,
+    ui: &Rc<RefCell<Option<Rc<ui::Ui>>>>,
+    run: fn(&Rc<ui::Ui>),
+) -> gio::ActionEntry<adw::Application> {
+    let ui = Rc::clone(ui);
+    gio::ActionEntry::builder(name)
+        .activate(move |_: &adw::Application, _, _| {
+            if let Some(ui) = ui.borrow().as_ref() {
+                run(ui);
             }
-            println!(
-                "  Turbo: {}",
-                if cpu_manager.is_turbo_enabled()? { "Enabled" } else { "Disabled" }
-            );
+        })
+        .build()
+}
+
+fn set_mode(source: &str, mode: &str) -> ExitCode {
+    let (Some(source), Some(mode)) = (Source::parse(source), Mode::parse(mode)) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    let args = ["set-mode", source.key(), mode.key()].map(String::from);
+    change(&args, &format!("{}: {}", source_title(source), mode.title()))
+}
+
+fn set_fan(words: &[&str]) -> ExitCode {
+    let Some(plan) = Plan::parse(words) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    let args: Vec<String> = format!("fan {plan}").split_whitespace().map(String::from).collect();
+    change(&args, &plan.summary())
+}
+
+/// Runs the helper and prints how it went.
+fn change(args: &[String], done: &str) -> ExitCode {
+    match client::run_helper(args) {
+        Ok(()) => {
+            println!("{done}");
+            return ExitCode::SUCCESS;
         }
-        Commands::SetGovernor { governor } => {
-            cpu_manager.set_governor_all(&governor)?;
-            println!("Governor set to: {}", governor);
+        Err(client::Error::Cancelled) => eprintln!("Cancelled"),
+        Err(client::Error::Failed(message)) => eprintln!("{message}"),
+    }
+    ExitCode::FAILURE
+}
+
+fn source_title(source: Source) -> &'static str {
+    match source {
+        Source::Battery => "On battery",
+        Source::Ac => "Plugged in",
+    }
+}
+
+fn print_status() {
+    let sys = Sys::new();
+    let line = |name: &str, value: &str| println!("{name:<20}{value}");
+
+    let tlp = if tlp::tlp_binary().is_some() { "installed" } else { "not installed" };
+    line("TLP", tlp);
+    line("Power source", if sys.on_ac() { "plugged in" } else { "battery" });
+    let state = State::load();
+    for source in Source::ALL {
+        let mode = state.as_ref().map_or("TLP default", |state| state.mode(source).title());
+        line(source_title(source), mode);
+    }
+
+    if let Some(battery) = sys.battery() {
+        let status = battery.status.to_lowercase();
+        line("Battery", &format!("{} %, {status}", battery.percent));
+        if let Some(watts) = battery.watts {
+            line("Battery power", &format!("{watts:.1} W"));
         }
-        Commands::SetFrequency { frequency } => {
-            cpu_manager.set_frequency_all(frequency)?;
-            println!("Frequency set to: {} MHz", frequency);
-        }
-        Commands::SetTurbo { enabled } => {
-            cpu_manager.set_turbo(enabled)?;
-            println!("Turbo boost: {}", if enabled { "Enabled" } else { "Disabled" });
-        }
-        Commands::ApplyProfile { name } => {
-            let config_manager = config::ConfigManager::new()?;
-            // FIX: get_profile returned Option, not Result; now returns Result in config/mod.rs
-            let profile = config_manager.get_profile(&name)?;
-            profile.apply(&cpu_manager)?;
-            println!("Profile '{}' applied", name);
-        }
-        Commands::Service => {
-            log::info!("Starting background service");
-            println!("Service mode not yet implemented");
-        }
-        Commands::Version => {
-            println!("CPU Power Manager v{}", env!("CARGO_PKG_VERSION"));
-            // FIX: CARGO_PKG_RUST_VERSION is the *minimum* required version from Cargo.toml,
-            // not the compiler version. Use CARGO_PKG_RUST_VERSION if set, else omit.
-            println!("Built with Rust (see rustc --version)");
+        if let Some(health) = battery.health() {
+            line("Battery health", &format!("{health:.0} %"));
         }
     }
 
-    Ok(())
-}
-
-thread_local! {
-    static SCALE_PROVIDER: std::cell::RefCell<Option<gtk4::CssProvider>> = std::cell::RefCell::new(None);
-}
-
-pub fn apply_ui_scale(scale: &str) {
-    use gtk4::gdk::Display;
-    use gtk4::prelude::*;
-    let display = match Display::default() { Some(d) => d, None => return };
-    SCALE_PROVIDER.with(|cell| {
-        if let Some(old) = cell.borrow().as_ref() {
-            gtk4::style_context_remove_provider_for_display(&display, old);
+    line("CPU", &sys.cpu_model());
+    if let Some(temp) = sys.cpu_temp() {
+        line("CPU temperature", &format!("{temp:.0} °C"));
+    }
+    match (fan::support(), sys.fan_rpm()) {
+        (Support::Ready, Some(rpm)) => {
+            line("Fan", &format!("{rpm} rpm. {}", Plan::load().summary()));
         }
-    });
-    let css = match scale {
-        "small"  => "label{font-size:11px;}.value{font-size:14px;}.freq-value,.usage-value{font-size:16px;}.temp-normal,.temp-warm,.temp-hot,.temp-critical{font-size:14px;}",
-        "large"  => "label{font-size:15px;}.value{font-size:19px;}.freq-value,.usage-value{font-size:24px;}.temp-normal,.temp-warm,.temp-hot,.temp-critical{font-size:22px;}",
-        "xlarge" => "label{font-size:18px;}.value{font-size:22px;}.freq-value,.usage-value{font-size:28px;}.temp-normal,.temp-warm,.temp-hot,.temp-critical{font-size:26px;}",
-        _ => { SCALE_PROVIDER.with(|c| *c.borrow_mut() = None); return; }
-    };
-    let provider = gtk4::CssProvider::new();
-    provider.load_from_data(css);
-    gtk4::style_context_add_provider_for_display(
-        &display, &provider,
-        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
-    );
-    SCALE_PROVIDER.with(|c| *c.borrow_mut() = Some(provider));
-}
-
-fn setup_css() {
-    use gtk4::gdk::Display;
-    use gtk4::CssProvider;
-
-    let display = Display::default().expect("Could not connect to a display");
-
-    let provider = CssProvider::new();
-    let css = include_str!("../resources/style.css");
-    provider.load_from_data(css);
-
-    gtk4::style_context_add_provider_for_display(
-        &display,
-        &provider,
-        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
-
-    // Register the bundled icon so it works without system installation.
-    // The icon lives at assets/hicolor/scalable/apps/cpu-power-manager.svg;
-    // we add the assets/ directory as a theme search root.
-    let theme = gtk4::IconTheme::for_display(&display);
-    // Try CARGO_MANIFEST_DIR first (cargo run), then walk up from the binary.
-    let found = std::env::var("CARGO_MANIFEST_DIR")
-        .ok()
-        .map(std::path::PathBuf::from)
-        .filter(|p| p.join("assets/hicolor").exists())
-        .or_else(|| {
-            std::env::current_exe().ok().and_then(|mut exe| {
-                for _ in 0..5 {
-                    exe.pop();
-                    if exe.join("assets/hicolor").exists() {
-                        return Some(exe);
-                    }
-                }
-                None
-            })
-        });
-    if let Some(root) = found {
-        theme.add_search_path(root.join("assets"));
+        (_, Some(rpm)) => line("Fan", &format!("{rpm} rpm")),
+        _ => {}
+    }
+    let active = sys.active();
+    let limit = active.cpu_limit.map(|percent| format!("{percent} %"));
+    let turbo = active.turbo.map(|on| if on { "allowed" } else { "off" }.to_string());
+    for (name, value) in [
+        ("Platform profile", active.platform_profile),
+        ("Energy preference", active.preference),
+        ("CPU limit", limit),
+        ("Turbo boost", turbo),
+        ("Governor", active.governor),
+    ] {
+        if let Some(value) = value {
+            line(name, &value);
+        }
     }
 }

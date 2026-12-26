@@ -1,0 +1,1334 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.12"/>
+  <requires lib="libadwaita" version="1.5"/>
+  <menu id="menu">
+    <section>
+      <item>
+        <attribute name="label">Show TLP Settings</attribute>
+        <attribute name="action">app.show-config</attribute>
+      </item>
+      <item>
+        <attribute name="label">Reset to TLP Defaults…</attribute>
+        <attribute name="action">app.reset</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label">About CPU Power Manager</attribute>
+        <attribute name="action">app.about</attribute>
+      </item>
+    </section>
+  </menu>
+  <object class="AdwApplicationWindow" id="window">
+    <property name="title">CPU Power Manager</property>
+    <property name="default-width">860</property>
+    <property name="default-height">780</property>
+    <property name="width-request">360</property>
+    <property name="height-request">400</property>
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>max-width: 760sp</condition>
+        <setter object="header" property="title-widget"/>
+        <setter object="switcher_bar" property="reveal">True</setter>
+      </object>
+    </child>
+    <property name="content">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar" id="header">
+            <property name="title-widget">
+              <object class="AdwViewSwitcher">
+                <property name="policy">wide</property>
+                <property name="stack">stack</property>
+              </object>
+            </property>
+            <child type="end">
+              <object class="GtkMenuButton">
+                <property name="icon-name">open-menu-symbolic</property>
+                <property name="menu-model">menu</property>
+                <property name="primary">True</property>
+                <property name="tooltip-text">Main menu</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child type="top">
+          <object class="AdwBanner" id="notice"/>
+        </child>
+        <child type="top">
+          <object class="AdwBanner" id="pending">
+            <property name="title">You have changes that aren’t applied yet</property>
+            <property name="button-label">Apply</property>
+          </object>
+        </child>
+        <property name="content">
+          <object class="AdwToastOverlay" id="toasts">
+            <property name="child">
+              <object class="AdwViewStack" id="stack">
+                <property name="vexpand">True</property>
+                <child>
+                  <object class="AdwViewStackPage" id="power_page">
+                    <property name="name">power</property>
+                    <property name="title">Power</property>
+                    <property name="icon-name">power-profile-balanced-symbolic</property>
+                    <property name="child">
+                      <object class="AdwPreferencesPage">
+                        <child>
+                          <object class="AdwPreferencesGroup">
+                            <child>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">14</property>
+                                <child>
+                                  <object class="GtkBox">
+                                    <property name="spacing">18</property>
+                                    <child>
+                                      <object class="GtkLabel" id="charge">
+                                        <property name="label">–</property>
+                                        <style>
+                                          <class name="hero"/>
+                                          <class name="numeric"/>
+                                        </style>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkBox">
+                                        <property name="orientation">vertical</property>
+                                        <property name="valign">center</property>
+                                        <property name="hexpand">True</property>
+                                        <child>
+                                          <object class="GtkLabel" id="power_status">
+                                            <property name="xalign">0</property>
+                                            <property name="ellipsize">end</property>
+                                            <style>
+                                              <class name="heading"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                        <child>
+                                          <object class="GtkLabel" id="time_left">
+                                            <property name="xalign">0</property>
+                                            <property name="wrap">True</property>
+                                            <style>
+                                              <class name="dim-label"/>
+                                              <class name="numeric"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkBox" id="watts_box">
+                                        <property name="orientation">vertical</property>
+                                        <property name="valign">center</property>
+                                        <child>
+                                          <object class="GtkLabel" id="watts">
+                                            <property name="xalign">1</property>
+                                            <style>
+                                              <class name="title-2"/>
+                                              <class name="numeric"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                        <child>
+                                          <object class="GtkLabel" id="watts_caption">
+                                            <property name="xalign">1</property>
+                                            <style>
+                                              <class name="dim-label"/>
+                                              <class name="caption"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLevelBar" id="charge_bar">
+                                    <property name="max-value">100</property>
+                                    <property name="accessible-role">presentation</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkDrawingArea" id="power_graph">
+                                    <property name="content-height">72</property>
+                                    <property name="visible">False</property>
+                                    <property name="tooltip-text">Power draw over the last 4 minutes</property>
+                                    <style>
+                                      <class name="graph"/>
+                                    </style>
+                                  </object>
+                                </child>
+                                <style>
+                                  <class name="card"/>
+                                  <class name="status"/>
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup" id="battery_group">
+                            <property name="title">On battery</property>
+                            <property name="header-suffix">
+                              <object class="GtkLabel" id="battery_in_use">
+                                <property name="label">In use now</property>
+                                <property name="valign">center</property>
+                                <property name="visible">False</property>
+                                <style>
+                                  <class name="in-use"/>
+                                </style>
+                              </object>
+                            </property>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">10</property>
+                                <child>
+                                  <object class="GtkFlowBox">
+                                    <property name="selection-mode">none</property>
+                                    <property name="homogeneous">True</property>
+                                    <property name="column-spacing">10</property>
+                                    <property name="row-spacing">10</property>
+                                    <property name="min-children-per-line">2</property>
+                                    <property name="max-children-per-line">4</property>
+                                    <child>
+                                      <object class="GtkFlowBoxChild">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkToggleButton" id="battery_performance">
+                                            <child>
+                                              <object class="GtkBox">
+                                                <property name="orientation">vertical</property>
+                                                <property name="spacing">8</property>
+                                                <child>
+                                                  <object class="GtkImage">
+                                                    <property name="icon-name">power-profile-performance-symbolic</property>
+                                                    <property name="pixel-size">24</property>
+                                                    <property name="accessible-role">presentation</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel">
+                                                    <property name="label">Performance</property>
+                                                    <property name="wrap">True</property>
+                                                    <property name="justify">center</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel" id="battery_performance_left">
+                                                    <property name="visible">False</property>
+                                                    <style>
+                                                      <class name="dim-label"/>
+                                                      <class name="caption"/>
+                                                      <class name="estimate"/>
+                                                    </style>
+                                                  </object>
+                                                </child>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="mode"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkFlowBoxChild">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkToggleButton" id="battery_balanced">
+                                            <property name="group">battery_performance</property>
+                                            <child>
+                                              <object class="GtkBox">
+                                                <property name="orientation">vertical</property>
+                                                <property name="spacing">8</property>
+                                                <child>
+                                                  <object class="GtkImage">
+                                                    <property name="icon-name">power-profile-balanced-symbolic</property>
+                                                    <property name="pixel-size">24</property>
+                                                    <property name="accessible-role">presentation</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel">
+                                                    <property name="label">Balanced</property>
+                                                    <property name="wrap">True</property>
+                                                    <property name="justify">center</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel" id="battery_balanced_left">
+                                                    <property name="visible">False</property>
+                                                    <style>
+                                                      <class name="dim-label"/>
+                                                      <class name="caption"/>
+                                                      <class name="estimate"/>
+                                                    </style>
+                                                  </object>
+                                                </child>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="mode"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkFlowBoxChild">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkToggleButton" id="battery_saver">
+                                            <property name="group">battery_performance</property>
+                                            <child>
+                                              <object class="GtkBox">
+                                                <property name="orientation">vertical</property>
+                                                <property name="spacing">8</property>
+                                                <child>
+                                                  <object class="GtkImage">
+                                                    <property name="icon-name">power-profile-power-saver-symbolic</property>
+                                                    <property name="pixel-size">24</property>
+                                                    <property name="accessible-role">presentation</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel">
+                                                    <property name="label">Power Saver</property>
+                                                    <property name="wrap">True</property>
+                                                    <property name="justify">center</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel" id="battery_saver_left">
+                                                    <property name="visible">False</property>
+                                                    <style>
+                                                      <class name="dim-label"/>
+                                                      <class name="caption"/>
+                                                      <class name="estimate"/>
+                                                    </style>
+                                                  </object>
+                                                </child>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="mode"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkFlowBoxChild">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkToggleButton" id="battery_max">
+                                            <property name="group">battery_performance</property>
+                                            <child>
+                                              <object class="GtkBox">
+                                                <property name="orientation">vertical</property>
+                                                <property name="spacing">8</property>
+                                                <child>
+                                                  <object class="GtkImage">
+                                                    <property name="icon-name">battery-level-100-symbolic</property>
+                                                    <property name="pixel-size">24</property>
+                                                    <property name="accessible-role">presentation</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel">
+                                                    <property name="label">Longest Battery</property>
+                                                    <property name="wrap">True</property>
+                                                    <property name="justify">center</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel" id="battery_max_left">
+                                                    <property name="visible">False</property>
+                                                    <style>
+                                                      <class name="dim-label"/>
+                                                      <class name="caption"/>
+                                                      <class name="estimate"/>
+                                                    </style>
+                                                  </object>
+                                                </child>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="mode"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="battery_unset">
+                                    <property name="xalign">0</property>
+                                    <property name="wrap">True</property>
+                                    <property name="label">Not set yet. TLP is using its own defaults.</property>
+                                    <style>
+                                      <class name="dim-label"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup" id="ac_group">
+                            <property name="title">Plugged in</property>
+                            <property name="header-suffix">
+                              <object class="GtkLabel" id="ac_in_use">
+                                <property name="label">In use now</property>
+                                <property name="valign">center</property>
+                                <property name="visible">False</property>
+                                <style>
+                                  <class name="in-use"/>
+                                </style>
+                              </object>
+                            </property>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">10</property>
+                                <child>
+                                  <object class="GtkFlowBox">
+                                    <property name="selection-mode">none</property>
+                                    <property name="homogeneous">True</property>
+                                    <property name="column-spacing">10</property>
+                                    <property name="row-spacing">10</property>
+                                    <property name="min-children-per-line">2</property>
+                                    <property name="max-children-per-line">4</property>
+                                    <child>
+                                      <object class="GtkFlowBoxChild">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkToggleButton" id="ac_performance">
+                                            <child>
+                                              <object class="GtkBox">
+                                                <property name="orientation">vertical</property>
+                                                <property name="spacing">8</property>
+                                                <child>
+                                                  <object class="GtkImage">
+                                                    <property name="icon-name">power-profile-performance-symbolic</property>
+                                                    <property name="pixel-size">24</property>
+                                                    <property name="accessible-role">presentation</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel">
+                                                    <property name="label">Performance</property>
+                                                    <property name="wrap">True</property>
+                                                    <property name="justify">center</property>
+                                                  </object>
+                                                </child>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="mode"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkFlowBoxChild">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkToggleButton" id="ac_balanced">
+                                            <property name="group">ac_performance</property>
+                                            <child>
+                                              <object class="GtkBox">
+                                                <property name="orientation">vertical</property>
+                                                <property name="spacing">8</property>
+                                                <child>
+                                                  <object class="GtkImage">
+                                                    <property name="icon-name">power-profile-balanced-symbolic</property>
+                                                    <property name="pixel-size">24</property>
+                                                    <property name="accessible-role">presentation</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel">
+                                                    <property name="label">Balanced</property>
+                                                    <property name="wrap">True</property>
+                                                    <property name="justify">center</property>
+                                                  </object>
+                                                </child>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="mode"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkFlowBoxChild">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkToggleButton" id="ac_saver">
+                                            <property name="group">ac_performance</property>
+                                            <child>
+                                              <object class="GtkBox">
+                                                <property name="orientation">vertical</property>
+                                                <property name="spacing">8</property>
+                                                <child>
+                                                  <object class="GtkImage">
+                                                    <property name="icon-name">power-profile-power-saver-symbolic</property>
+                                                    <property name="pixel-size">24</property>
+                                                    <property name="accessible-role">presentation</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel">
+                                                    <property name="label">Power Saver</property>
+                                                    <property name="wrap">True</property>
+                                                    <property name="justify">center</property>
+                                                  </object>
+                                                </child>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="mode"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkFlowBoxChild">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkToggleButton" id="ac_max">
+                                            <property name="group">ac_performance</property>
+                                            <child>
+                                              <object class="GtkBox">
+                                                <property name="orientation">vertical</property>
+                                                <property name="spacing">8</property>
+                                                <child>
+                                                  <object class="GtkImage">
+                                                    <property name="icon-name">battery-level-100-symbolic</property>
+                                                    <property name="pixel-size">24</property>
+                                                    <property name="accessible-role">presentation</property>
+                                                  </object>
+                                                </child>
+                                                <child>
+                                                  <object class="GtkLabel">
+                                                    <property name="label">Longest Battery</property>
+                                                    <property name="wrap">True</property>
+                                                    <property name="justify">center</property>
+                                                  </object>
+                                                </child>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="mode"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="ac_unset">
+                                    <property name="xalign">0</property>
+                                    <property name="wrap">True</property>
+                                    <property name="label">Not set yet. TLP is using its own defaults.</property>
+                                    <style>
+                                      <class name="dim-label"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup">
+                            <property name="title">Top bar</property>
+                            <child>
+                              <object class="AdwSwitchRow" id="tray">
+                                <property name="title">Show an icon in the top bar</property>
+                                <property name="subtitle">Switch modes and see the battery without opening this window. Starts at login.</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwViewStackPage" id="battery_page">
+                    <property name="name">battery</property>
+                    <property name="title">Battery</property>
+                    <property name="icon-name">battery-full-symbolic</property>
+                    <property name="child">
+                      <object class="AdwPreferencesPage">
+                        <child>
+                          <object class="AdwPreferencesGroup" id="health_group">
+                            <property name="title">Health</property>
+                            <child>
+                              <object class="AdwActionRow" id="health_row">
+                                <property name="title">Capacity compared to new</property>
+                                <child type="suffix">
+                                  <object class="GtkLabel" id="health">
+                                    <property name="label">–</property>
+                                    <style>
+                                      <class name="dim-label"/>
+                                      <class name="numeric"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwActionRow" id="cycles_row">
+                                <property name="title">Charge cycles</property>
+                                <child type="suffix">
+                                  <object class="GtkLabel" id="cycles">
+                                    <property name="label">–</property>
+                                    <style>
+                                      <class name="dim-label"/>
+                                      <class name="numeric"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup" id="charge_group">
+                            <property name="title">Charge limit</property>
+                            <child>
+                              <object class="AdwSwitchRow" id="charge_limit">
+                                <property name="title">Limit charging</property>
+                                <property name="subtitle">Stopping below full slows battery wear. Good if you are plugged in most of the time.</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwSpinRow" id="charge_stop">
+                                <property name="title">Stop charging at</property>
+                                <property name="subtitle">Percent. Charging starts again 5 below this.</property>
+                                <property name="adjustment">
+                                  <object class="GtkAdjustment">
+                                    <property name="lower">60</property>
+                                    <property name="upper">95</property>
+                                    <property name="step-increment">5</property>
+                                    <property name="page-increment">5</property>
+                                    <property name="value">80</property>
+                                  </object>
+                                </property>
+                                <property name="sensitive" bind-source="charge_limit" bind-property="active" bind-flags="sync-create"/>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwActionRow">
+                                <property name="title">Charge to full once</property>
+                                <property name="subtitle">For a long day away from a charger. The limit comes back at the next restart or change.</property>
+                                <child type="suffix">
+                                  <object class="GtkButton" id="full_charge">
+                                    <property name="label">Charge</property>
+                                    <property name="valign">center</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup" id="no_battery">
+                            <property name="visible">False</property>
+                            <child>
+                              <object class="AdwStatusPage">
+                                <property name="icon-name">battery-symbolic</property>
+                                <property name="title">No battery found</property>
+                                <property name="description">The modes under “Plugged in” still work.</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwViewStackPage" id="monitor_page">
+                    <property name="name">monitor</property>
+                    <property name="title">Monitor</property>
+                    <property name="icon-name">power-profile-performance-symbolic</property>
+                    <property name="child">
+                      <object class="AdwPreferencesPage">
+                        <child>
+                          <object class="AdwPreferencesGroup" id="cpu_group">
+                            <property name="title">Processor</property>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">10</property>
+                                <child>
+                                  <object class="GtkFlowBox">
+                                    <property name="selection-mode">none</property>
+                                    <property name="homogeneous">True</property>
+                                    <property name="column-spacing">10</property>
+                                    <property name="row-spacing">10</property>
+                                    <property name="min-children-per-line">2</property>
+                                    <property name="max-children-per-line">4</property>
+                                    <child>
+                                      <object class="GtkFlowBoxChild" id="cpu_usage_tile">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkBox">
+                                            <property name="orientation">vertical</property>
+                                            <property name="spacing">2</property>
+                                            <child>
+                                              <object class="GtkLabel">
+                                                <property name="label">CPU use</property>
+                                                <property name="xalign">0</property>
+                                                <style>
+                                                  <class name="dim-label"/>
+                                                  <class name="caption"/>
+                                                </style>
+                                              </object>
+                                            </child>
+                                            <child>
+                                              <object class="GtkLabel" id="cpu_usage">
+                                                <property name="label">–</property>
+                                                <property name="xalign">0</property>
+                                                <style>
+                                                  <class name="title-3"/>
+                                                  <class name="numeric"/>
+                                                </style>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="tile"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkFlowBoxChild" id="cpu_speed_tile">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkBox">
+                                            <property name="orientation">vertical</property>
+                                            <property name="spacing">2</property>
+                                            <child>
+                                              <object class="GtkLabel">
+                                                <property name="label">Fastest CPU</property>
+                                                <property name="xalign">0</property>
+                                                <style>
+                                                  <class name="dim-label"/>
+                                                  <class name="caption"/>
+                                                </style>
+                                              </object>
+                                            </child>
+                                            <child>
+                                              <object class="GtkLabel" id="cpu_speed">
+                                                <property name="label">–</property>
+                                                <property name="xalign">0</property>
+                                                <style>
+                                                  <class name="title-3"/>
+                                                  <class name="numeric"/>
+                                                </style>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="tile"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkFlowBoxChild" id="cpu_temp_tile">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkBox">
+                                            <property name="orientation">vertical</property>
+                                            <property name="spacing">2</property>
+                                            <child>
+                                              <object class="GtkLabel">
+                                                <property name="label">Temperature</property>
+                                                <property name="xalign">0</property>
+                                                <style>
+                                                  <class name="dim-label"/>
+                                                  <class name="caption"/>
+                                                </style>
+                                              </object>
+                                            </child>
+                                            <child>
+                                              <object class="GtkLabel" id="cpu_temp">
+                                                <property name="label">–</property>
+                                                <property name="xalign">0</property>
+                                                <style>
+                                                  <class name="title-3"/>
+                                                  <class name="numeric"/>
+                                                </style>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="tile"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkFlowBoxChild" id="fan_tile">
+                                        <property name="focusable">False</property>
+                                        <child>
+                                          <object class="GtkBox">
+                                            <property name="orientation">vertical</property>
+                                            <property name="spacing">2</property>
+                                            <child>
+                                              <object class="GtkLabel">
+                                                <property name="label">Fan</property>
+                                                <property name="xalign">0</property>
+                                                <style>
+                                                  <class name="dim-label"/>
+                                                  <class name="caption"/>
+                                                </style>
+                                              </object>
+                                            </child>
+                                            <child>
+                                              <object class="GtkLabel" id="fan">
+                                                <property name="label">–</property>
+                                                <property name="xalign">0</property>
+                                                <style>
+                                                  <class name="title-3"/>
+                                                  <class name="numeric"/>
+                                                </style>
+                                              </object>
+                                            </child>
+                                            <style>
+                                              <class name="card"/>
+                                              <class name="tile"/>
+                                            </style>
+                                          </object>
+                                        </child>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkBox">
+                                    <child>
+                                      <object class="GtkDrawingArea" id="cpu_graph">
+                                        <property name="content-height">110</property>
+                                        <property name="hexpand">True</property>
+                                        <property name="tooltip-text">CPU use over the last 4 minutes</property>
+                                        <style>
+                                          <class name="graph"/>
+                                        </style>
+                                      </object>
+                                    </child>
+                                    <style>
+                                      <class name="card"/>
+                                      <class name="status"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup" id="cores_group">
+                            <property name="title">Each CPU</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup">
+                            <property name="title">Active settings</property>
+                            <property name="description">What the kernel is using right now.</property>
+                            <child>
+                              <object class="AdwActionRow" id="live_profile_row">
+                                <property name="title">Platform profile</property>
+                                <child type="suffix">
+                                  <object class="GtkLabel" id="live_profile">
+                                    <property name="label">–</property>
+                                    <style>
+                                      <class name="dim-label"/>
+                                      <class name="numeric"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwActionRow" id="live_preference_row">
+                                <property name="title">Energy preference</property>
+                                <child type="suffix">
+                                  <object class="GtkLabel" id="live_preference">
+                                    <property name="label">–</property>
+                                    <style>
+                                      <class name="dim-label"/>
+                                      <class name="numeric"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwActionRow" id="live_limit_row">
+                                <property name="title">CPU limit</property>
+                                <child type="suffix">
+                                  <object class="GtkLabel" id="live_limit">
+                                    <property name="label">–</property>
+                                    <style>
+                                      <class name="dim-label"/>
+                                      <class name="numeric"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwActionRow" id="live_turbo_row">
+                                <property name="title">Turbo boost</property>
+                                <child type="suffix">
+                                  <object class="GtkLabel" id="live_turbo">
+                                    <property name="label">–</property>
+                                    <style>
+                                      <class name="dim-label"/>
+                                      <class name="numeric"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwActionRow" id="live_governor_row">
+                                <property name="title">Governor</property>
+                                <child type="suffix">
+                                  <object class="GtkLabel" id="live_governor">
+                                    <property name="label">–</property>
+                                    <style>
+                                      <class name="dim-label"/>
+                                      <class name="numeric"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwViewStackPage" id="fan_page">
+                    <property name="name">fan</property>
+                    <property name="title">Fan</property>
+                    <property name="icon-name">weather-windy-symbolic</property>
+                    <property name="child">
+                      <object class="AdwPreferencesPage">
+                        <child>
+                          <object class="AdwPreferencesGroup">
+                            <child>
+                              <object class="GtkBox">
+                                <property name="spacing">18</property>
+                                <child>
+                                  <object class="GtkLabel" id="fan_speed">
+                                    <property name="label">–</property>
+                                    <style>
+                                      <class name="hero"/>
+                                      <class name="numeric"/>
+                                    </style>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkBox">
+                                    <property name="orientation">vertical</property>
+                                    <property name="valign">center</property>
+                                    <property name="hexpand">True</property>
+                                    <child>
+                                      <object class="GtkLabel">
+                                        <property name="xalign">0</property>
+                                        <property name="label">rpm</property>
+                                        <style>
+                                          <class name="heading"/>
+                                        </style>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkLabel" id="fan_summary">
+                                        <property name="xalign">0</property>
+                                        <property name="wrap">True</property>
+                                        <style>
+                                          <class name="dim-label"/>
+                                        </style>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkBox">
+                                    <property name="orientation">vertical</property>
+                                    <property name="valign">center</property>
+                                    <child>
+                                      <object class="GtkLabel" id="fan_temp">
+                                        <property name="xalign">1</property>
+                                        <property name="label">–</property>
+                                        <style>
+                                          <class name="title-2"/>
+                                          <class name="numeric"/>
+                                        </style>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkLabel">
+                                        <property name="xalign">1</property>
+                                        <property name="label">CPU</property>
+                                        <style>
+                                          <class name="dim-label"/>
+                                          <class name="caption"/>
+                                        </style>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                                <style>
+                                  <class name="card"/>
+                                  <class name="status"/>
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup" id="fan_off_group">
+                            <property name="visible">False</property>
+                            <child>
+                              <object class="AdwActionRow" id="fan_off_row">
+                                <property name="title">Fan control is off</property>
+                                <property name="subtitle">The ThinkPad driver keeps it off until you ask for it. Turning it on needs a restart.</property>
+                                <child type="suffix">
+                                  <object class="GtkButton" id="fan_enable">
+                                    <property name="label">Turn On</property>
+                                    <property name="valign">center</property>
+                                    <style>
+                                      <class name="suggested-action"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup" id="fan_group">
+                            <property name="title">Fan control</property>
+                            <property name="description">If the CPU reaches 90 °C, the laptop takes over until it has cooled down.</property>
+                            <child>
+                              <object class="GtkFlowBox">
+                                <property name="selection-mode">none</property>
+                                <property name="homogeneous">True</property>
+                                <property name="column-spacing">10</property>
+                                <property name="row-spacing">10</property>
+                                <property name="min-children-per-line">3</property>
+                                <property name="max-children-per-line">3</property>
+                                <child>
+                                  <object class="GtkFlowBoxChild">
+                                    <property name="focusable">False</property>
+                                    <child>
+                                      <object class="GtkToggleButton" id="fan_auto">
+                                        <child>
+                                          <object class="GtkBox">
+                                            <property name="orientation">vertical</property>
+                                            <property name="spacing">8</property>
+                                            <child>
+                                              <object class="GtkImage">
+                                                <property name="icon-name">computer-symbolic</property>
+                                                <property name="pixel-size">24</property>
+                                                <property name="accessible-role">presentation</property>
+                                              </object>
+                                            </child>
+                                            <child>
+                                              <object class="GtkLabel">
+                                                <property name="label">Automatic</property>
+                                                <property name="wrap">True</property>
+                                                <property name="justify">center</property>
+                                              </object>
+                                            </child>
+                                          </object>
+                                        </child>
+                                        <style>
+                                          <class name="card"/>
+                                          <class name="mode"/>
+                                        </style>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkFlowBoxChild">
+                                    <property name="focusable">False</property>
+                                    <child>
+                                      <object class="GtkToggleButton" id="fan_fixed">
+                                        <property name="group">fan_auto</property>
+                                        <child>
+                                          <object class="GtkBox">
+                                            <property name="orientation">vertical</property>
+                                            <property name="spacing">8</property>
+                                            <child>
+                                              <object class="GtkImage">
+                                                <property name="icon-name">view-pin-symbolic</property>
+                                                <property name="pixel-size">24</property>
+                                                <property name="accessible-role">presentation</property>
+                                              </object>
+                                            </child>
+                                            <child>
+                                              <object class="GtkLabel">
+                                                <property name="label">Fixed Speed</property>
+                                                <property name="wrap">True</property>
+                                                <property name="justify">center</property>
+                                              </object>
+                                            </child>
+                                          </object>
+                                        </child>
+                                        <style>
+                                          <class name="card"/>
+                                          <class name="mode"/>
+                                        </style>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkFlowBoxChild">
+                                    <property name="focusable">False</property>
+                                    <child>
+                                      <object class="GtkToggleButton" id="fan_curve">
+                                        <property name="group">fan_auto</property>
+                                        <child>
+                                          <object class="GtkBox">
+                                            <property name="orientation">vertical</property>
+                                            <property name="spacing">8</property>
+                                            <child>
+                                              <object class="GtkImage">
+                                                <property name="icon-name">power-profile-performance-symbolic</property>
+                                                <property name="pixel-size">24</property>
+                                                <property name="accessible-role">presentation</property>
+                                              </object>
+                                            </child>
+                                            <child>
+                                              <object class="GtkLabel">
+                                                <property name="label">By Temperature</property>
+                                                <property name="wrap">True</property>
+                                                <property name="justify">center</property>
+                                              </object>
+                                            </child>
+                                          </object>
+                                        </child>
+                                        <style>
+                                          <class name="card"/>
+                                          <class name="mode"/>
+                                        </style>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup" id="fan_fixed_group">
+                            <property name="title">Speed</property>
+                            <property name="description">1 is the slowest. Full runs the fan above its normal top speed.</property>
+                            <child>
+                              <object class="GtkBox">
+                                <child>
+                                  <object class="GtkScale" id="fan_level">
+                                    <property name="hexpand">True</property>
+                                    <property name="digits">0</property>
+                                    <property name="adjustment">
+                                      <object class="GtkAdjustment">
+                                        <property name="lower">1</property>
+                                        <property name="upper">8</property>
+                                        <property name="step-increment">1</property>
+                                        <property name="page-increment">1</property>
+                                        <property name="value">4</property>
+                                      </object>
+                                    </property>
+                                    <marks>
+                                      <mark value="1">1</mark>
+                                      <mark value="2">2</mark>
+                                      <mark value="3">3</mark>
+                                      <mark value="4">4</mark>
+                                      <mark value="5">5</mark>
+                                      <mark value="6">6</mark>
+                                      <mark value="7">7</mark>
+                                      <mark value="8">Full</mark>
+                                    </marks>
+                                    <accessibility>
+                                      <property name="label">Fan speed</property>
+                                    </accessibility>
+                                  </object>
+                                </child>
+                                <style>
+                                  <class name="card"/>
+                                  <class name="tile"/>
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup" id="fan_curve_group">
+                            <property name="title">Temperature</property>
+                            <child>
+                              <object class="AdwSpinRow" id="fan_start">
+                                <property name="title">Speed up from</property>
+                                <property name="subtitle">°C. Below this the fan runs at its slowest.</property>
+                                <property name="adjustment">
+                                  <object class="GtkAdjustment">
+                                    <property name="lower">35</property>
+                                    <property name="upper">75</property>
+                                    <property name="step-increment">5</property>
+                                    <property name="page-increment">5</property>
+                                    <property name="value">50</property>
+                                  </object>
+                                </property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwSpinRow" id="fan_top">
+                                <property name="title">Top speed at</property>
+                                <property name="subtitle">°C. In between, the fan speeds up step by step.</property>
+                                <property name="adjustment">
+                                  <object class="GtkAdjustment">
+                                    <property name="lower">50</property>
+                                    <property name="upper">85</property>
+                                    <property name="step-increment">5</property>
+                                    <property name="page-increment">5</property>
+                                    <property name="value">80</property>
+                                  </object>
+                                </property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwViewStackPage" id="tuning_page">
+                    <property name="name">tuning</property>
+                    <property name="title">Tuning</property>
+                    <property name="icon-name">preferences-other-symbolic</property>
+                    <property name="child">
+                      <object class="AdwPreferencesPage">
+                        <child>
+                          <object class="AdwPreferencesGroup">
+                            <property name="title">On battery</property>
+                            <property name="description">These replace what the mode picks. Leave them on “Set by mode” unless something needs changing.</property>
+                            <child>
+                              <object class="AdwComboRow" id="battery_cpu_limit">
+                                <property name="title">CPU limit</property>
+                                <property name="subtitle">Highest speed, as a share of the CPU’s maximum</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwComboRow" id="battery_turbo">
+                                <property name="title">Turbo boost</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwComboRow" id="battery_wifi">
+                                <property name="title">Wi-Fi power saving</property>
+                                <property name="subtitle">Turn off if Wi-Fi is slow or drops</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwComboRow" id="battery_devices">
+                                <property name="title">Device sleep</property>
+                                <property name="subtitle">Lets idle PCIe devices and disks sleep</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwComboRow" id="battery_pcie">
+                                <property name="title">PCIe link power</property>
+                                <property name="subtitle">Go back a step if a device misbehaves</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup">
+                            <property name="title">Plugged in</property>
+                            <child>
+                              <object class="AdwComboRow" id="ac_cpu_limit">
+                                <property name="title">CPU limit</property>
+                                <property name="subtitle">Highest speed, as a share of the CPU’s maximum</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwComboRow" id="ac_turbo">
+                                <property name="title">Turbo boost</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwComboRow" id="ac_wifi">
+                                <property name="title">Wi-Fi power saving</property>
+                                <property name="subtitle">Turn off if Wi-Fi is slow or drops</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwComboRow" id="ac_devices">
+                                <property name="title">Device sleep</property>
+                                <property name="subtitle">Lets idle PCIe devices and disks sleep</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwComboRow" id="ac_pcie">
+                                <property name="title">PCIe link power</property>
+                                <property name="subtitle">Go back a step if a device misbehaves</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </property>
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </property>
+        <child type="bottom">
+          <object class="AdwViewSwitcherBar" id="switcher_bar">
+            <property name="stack">stack</property>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+</interface>

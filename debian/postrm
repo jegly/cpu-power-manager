@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "purge" ]; then
+    rm -f /etc/tlp.d/90-cpu-power-manager.conf
+    rm -f /etc/modprobe.d/cpu-power-manager-fan.conf
+    rm -rf /etc/cpu-power-manager
+fi
+
+#DEBHELPER#
+
+exit 0

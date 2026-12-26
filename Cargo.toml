@@ -1,71 +1,51 @@
 [package]
 name = "cpu-power-manager"
-version = "1.0.3"
+version = "2.0.0"
 edition = "2021"
+rust-version = "1.92"
 authors = ["JEGLY"]
-description = "Advanced CPU power management tool with GTK4 interface and Dracula theme"
+description = "Power modes, battery care and fan control for Ubuntu laptops, on top of TLP"
 license = "MIT"
 repository = "https://github.com/jegly/cpu-power-manager"
 readme = "README.md"
-keywords = ["cpu", "power", "frequency", "linux", "gtk4"]
-categories = ["command-line-utilities", "os::linux-apis"]
+default-run = "cpu-power-manager"
+
+[lib]
+name = "cpm"
 
 [dependencies]
-gtk4 = { version = "0.9", features = ["v4_6"] }
-libadwaita = { version = "0.7", features = ["v1_1"] }
-glib = "0.21"
-gio = "0.21"
-sysinfo = "0.40"
-serde = { version = "1.0", features = ["derive"] }
-toml = "0.9"
-anyhow = "1.0"
-thiserror = "2.0"
-log = "0.4"
-env_logger = "0.11"
-tokio = { version = "1", features = ["full", "rt-multi-thread"] }
-zbus = "6.1"
-nix = { version = "0.32", features = ["fs", "process", "signal"] }
-procfs = "0.18"
-notify-rust = "4.11"
-chrono = "0.4"
-clap = { version = "4.5", features = ["derive"] }
-libc = "0.2"
-once_cell = "1.19"
-parking_lot = "0.13"
-regex = "1.10"
-
-[dev-dependencies]
-mockall = "0.15"
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_12"] }
+ksni = { version = "0.4", features = ["blocking"] }
 
 [profile.release]
-opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
 
 [package.metadata.deb]
-maintainer = "Maintainer <jjjegly@gmail.com>"
-copyright = "2025, JEGLY"
-license-file = ["LICENSE"]
+maintainer = "JEGLY <jjjegly@gmail.com>"
+copyright = "2025-2026, JEGLY"
+license-file = ["LICENSE", "0"]
 changelog = "debian/changelog"
-extended-description = """\
-A comprehensive CPU power management tool for Linux with intelligent \
-auto-tuning, per-core control, thermal management, and a beautiful \
-GTK4 interface with Dracula theme."""
-depends = "$auto, libgtk-4-1, libadwaita-1-0, polkitd | policykit-1, pkexec"
 section = "utils"
 priority = "optional"
+extended-description = """\
+Pick a power mode for battery and one for mains power, and TLP switches \
+between them by itself. Also limits battery charging, controls the fan on \
+ThinkPads and shows what the laptop is drawing. An optional top bar icon \
+gives quick access to all of it."""
+depends = "$auto, tlp (>= 1.5), pkexec, polkitd"
+recommends = "libnotify-bin"
+maintainer-scripts = "debian/"
+systemd-units = { unit-scripts = "assets/", unit-name = "cpu-power-manager-fan", enable = true, start = false }
 assets = [
     ["target/release/cpu-power-manager", "usr/bin/", "755"],
-    ["assets/cpu-power-manager.desktop", "usr/share/applications/", "644"],
+    ["target/release/cpu-power-manager-tray", "usr/bin/", "755"],
+    ["target/release/cpu-power-manager-helper", "usr/libexec/", "755"],
+    ["assets/com.cpupowermanager.App.desktop", "usr/share/applications/", "644"],
+    ["assets/com.cpupowermanager.App.metainfo.xml", "usr/share/metainfo/", "644"],
     ["assets/com.cpupowermanager.policy", "usr/share/polkit-1/actions/", "644"],
-    ["assets/cpu-power-manager.service", "usr/lib/systemd/system/", "644"],
-    ["assets/icon.svg", "usr/share/icons/hicolor/scalable/apps/cpu-power-manager.svg", "644"],
+    ["assets/com.cpupowermanager.App.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
     ["README.md", "usr/share/doc/cpu-power-manager/", "644"],
-]
-
-[package.metadata.generate-rpm]
-assets = [
-    { source = "target/release/cpu-power-manager", dest = "/usr/bin/cpu-power-manager", mode = "755" },
-    { source = "assets/cpu-power-manager.desktop", dest = "/usr/share/applications/cpu-power-manager.desktop", mode = "644" },
 ]

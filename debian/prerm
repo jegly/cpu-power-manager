@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "remove" ]; then
+    # Without the app there is no easy way to lift a CPU cap or charge limit.
+    /usr/libexec/cpu-power-manager-helper reset || true
+fi
+
+#DEBHELPER#
+
+exit 0

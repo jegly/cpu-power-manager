@@ -1,3 +1,21 @@
+cpu-power-manager (2.0.0-1) unstable; urgency=medium
+
+  * Rebuilt as a front end for TLP. Modes are applied by TLP, also at startup and with the
+    window closed.
+  * New libadwaita interface that follows the system's light or dark style and accent colour.
+  * Separate modes for battery and mains power, with a new Longest Battery mode.
+  * Battery time estimate for each mode, measured from your own use.
+  * Battery charge limit, battery health and charge cycles.
+  * Fan control for ThinkPads: automatic, fixed speed or by temperature.
+  * Optional top bar icon with a quick menu.
+  * The window no longer runs as root. A small helper makes the changes through polkit.
+  * CPUs that are switched off are no longer shown as E-cores at 0 MHz.
+  * Removed custom profiles, per-core switches, the high temperature notification and the
+    background service that did nothing.
+  * Now depends on tlp, which replaces power-profiles-daemon.
+
+ -- JEGLY <jjjegly@gmail.com>  Sat, 26 Dec 2026 12:00:00 +0000
+
 cpu-power-manager (1.0.3-1) unstable; urgency=medium
 
   * Fixed #4 - [Debian 13] policykit-1 is deprecated since 12 - replace with polkitd

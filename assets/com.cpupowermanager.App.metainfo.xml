@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.cpupowermanager.App</id>
+  <name>CPU Power Manager</name>
+  <summary>Power modes, battery care and fan control</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="xyz.jegly">
+    <name>JEGLY</name>
+  </developer>
+  <description>
+    <p>Pick a power mode for battery and one for mains power, and TLP switches between them by itself.</p>
+    <p>Also limits battery charging, controls the fan on ThinkPads and shows what the laptop is drawing.</p>
+  </description>
+  <launchable type="desktop-id">com.cpupowermanager.App.desktop</launchable>
+  <url type="homepage">https://github.com/jegly/cpu-power-manager</url>
+  <url type="bugtracker">https://github.com/jegly/cpu-power-manager/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.0.0" date="2026-12-26"/>
+  </releases>
+</component>

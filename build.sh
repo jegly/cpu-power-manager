@@ -1,53 +1,19 @@
 #!/bin/bash
-# Build script for CPU Power Manager
+# Builds the app and a .deb package.
+set -euo pipefail
+cd "$(dirname "$0")"
 
-set -e
-
-echo "=== CPU Power Manager Build Script by JEGLY ==="
-echo
-
-# Check for required tools
-check_command() {
-    if ! command -v $1 &> /dev/null; then
-        echo "ERROR: $1 is not installed"
-        echo "Please install it with: sudo apt install $2"
-        exit 1
-    fi
+for tool in cargo pkg-config; do
+    command -v "$tool" >/dev/null || { echo "$tool is missing, see README.md" >&2; exit 1; }
+done
+pkg-config --exists 'gtk4 >= 4.12' 'libadwaita-1 >= 1.5' || {
+    echo "GTK or libadwaita is missing: sudo apt install libgtk-4-dev libadwaita-1-dev" >&2
+    exit 1
 }
 
-echo "Checking dependencies..."
-check_command cargo "cargo"
-check_command rustc "rustc"
-check_command pkg-config "pkg-config"
-
-# Check for GTK4
-if ! pkg-config --exists gtk4; then
-    echo "ERROR: GTK4 development files not found"
-    echo "Please install: sudo apt install libgtk-4-dev libadwaita-1-dev"
-    exit 1
-fi
-
-echo "✓ All dependencies found"
-echo
-
-# Build
-echo "Building release version..."
+cargo test --release
 cargo build --release
-
-if [ $? -eq 0 ]; then
-    echo
-    echo "✓ Build successful!"
-    echo
-    echo "Binary location: target/release/cpu-power-manager"
-    echo
-    echo "To install system-wide, run:"
-    echo "  sudo ./install.sh"
-    echo
-    echo "To create a .deb package, run:"
-    echo "  cargo install cargo-deb"
-    echo "  cargo deb"
-else
-    echo
-    echo "✗ Build failed"
-    exit 1
-fi
+command -v cargo-deb >/dev/null || cargo install cargo-deb --locked
+cargo deb --no-build
+echo
+echo "Install it with: sudo ./install.sh"

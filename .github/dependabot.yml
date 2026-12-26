@@ -4,11 +4,19 @@ updates:
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
-      interval: "daily"
-    open-pull-requests-limit: 30
+      interval: "weekly"
     labels:
       - "dependencies"
       - "rust"
     commit-message:
       prefix: "deps"
+    groups:
+      rust:
+        patterns: ["*"]
 
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"

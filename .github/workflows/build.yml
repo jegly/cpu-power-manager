@@ -1,0 +1,166 @@
+name: Build
+
+on:
+  push:
+    branches: [main, "v2*"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  build:
+    # The oldest Ubuntu the package supports, so it also runs on newer ones.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev libadwaita-1-dev pkg-config desktop-file-utils appstream
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/cargo-deb
+            target
+          key: ${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Test
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Check the desktop files
+        run: |
+          desktop-file-validate assets/*.desktop
+          appstreamcli validate --no-net assets/*.metainfo.xml
+
+      - name: Package
+        run: |
+          command -v cargo-deb || cargo install cargo-deb --version '^3' --locked
+          cargo deb --no-build
+          dpkg-deb --info target/debian/*.deb
+          dpkg-deb --contents target/debian/*.deb
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: target/debian/*.deb
+          if-no-files-found: error
+
+      # Cargo updates the file if it doesn't match Cargo.toml.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cargo-lock
+          path: Cargo.lock
+
+  # Installs the package on both Ubuntu versions and tries it for real.
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: deb
+
+      - name: Install
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./*.deb
+          sudo apt-get install -y --no-install-recommends \
+            xvfb xauth dbus-x11 imagemagick adwaita-icon-theme
+          systemctl is-enabled cpu-power-manager-fan.service
+
+      - name: Command line
+        run: |
+          cpu-power-manager --version
+          cpu-power-manager status
+
+      - name: TLP accepts every mode
+        run: |
+          helper=/usr/libexec/cpu-power-manager-helper
+          for mode in performance balanced saver max; do
+            sudo "$helper" set-mode battery "$mode"
+            sudo "$helper" set-mode ac "$mode"
+            grep -q "^#@ battery.mode=$mode$" /etc/tlp.d/90-cpu-power-manager.conf
+            sudo tlp-stat -c | tee config.txt
+            grep -q '90-cpu-power-manager.conf' config.txt
+          done
+          sudo "$helper" apply battery.wifi=off ac.pcie=powersave
+          if sudo "$helper" apply 'TLP_ENABLE=0'; then exit 1; fi
+          if sudo "$helper" set-mode battery nonsense; then exit 1; fi
+          sudo "$helper" reset
+          test ! -e /etc/tlp.d/90-cpu-power-manager.conf
+
+      - name: Open every page
+        run: |
+          mkdir shots
+          cat > shoot.sh <<'EOF'
+          set -eu
+          for page in power battery monitor fan tuning; do
+            cpu-power-manager --page "$page" &
+            pid=$!
+            sleep 6
+            import -window root "shots/$page.png"
+            # Fails if the window crashed.
+            kill "$pid"
+            wait "$pid" || true
+          done
+          EOF
+          GSK_RENDERER=cairo GDK_BACKEND=x11 \
+            xvfb-run -a -s '-screen 0 900x860x24' dbus-run-session -- sh shoot.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: shots
+          if-no-files-found: ignore
+
+      - name: Remove
+        run: |
+          sudo apt-get purge -y cpu-power-manager
+          test ! -e /etc/cpu-power-manager
+
+  # Pushing a tag like v2.0.0 publishes the package.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: deb
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum ./*.deb | tee SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" ./*.deb SHA256SUMS \
+            --title "CPU Power Manager ${GITHUB_REF_NAME#v}" --generate-notes
