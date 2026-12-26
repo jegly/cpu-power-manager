@@ -1,255 +1,136 @@
 <p align="center">
-  <img src="cpu_power_manager.png" alt="CPU Power Manager Banner" />
+  <img src="assets/com.cpupowermanager.App.svg" width="96" alt="" />
 </p>
 
-> A modern Linux GUI utility for monitoring and controlling CPU performance, power usage, and thermal behaviour. Built with a Rust backend and a sleek GTK4 interface styled with the full Dracula colour palette, it provides real-time insights into frequency scaling, governors, turbo boost, per-core temperatures, battery status, fan speed, and Intel RAPL power draw — all in one place.
+<h1 align="center">CPU Power Manager</h1>
 
-[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-b7bdf8.svg?labelColor=363a4f&color=b7bdf8&logoColor=cad3f5)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.3-c6a0f6.svg?labelColor=363a4f&color=c6a0f6&logoColor=cad3f5)]()
-[![Platform: Linux](https://img.shields.io/badge/platform-Linux-8bd5ca.svg?labelColor=363a4f&color=8bd5ca&logoColor=cad3f5)]()
-[![Rust](https://img.shields.io/badge/language-Rust-f5a97f.svg?labelColor=363a4f&color=f5a97f&logoColor=cad3f5)]()
-[![GTK4](https://img.shields.io/badge/UI-GTK4-a6da95.svg?labelColor=363a4f&color=a6da95&logoColor=cad3f5)]()
-
-**Website:** [www.jegly.xyz](https://www.jegly.xyz)
-
----
-
-## Screenshots
+<p align="center">Power modes, battery care and fan control for Ubuntu laptops, on top of <a href="https://linrunner.de/tlp/">TLP</a>.</p>
 
 <p align="center">
-<img src="screenshot1.png" alt="Monitor Dashboard" />
-<br/><br/>
-<img src="screenshot2.png" alt="Per-Core Status" />
-<br/><br/>
-<img src="screenshot3.png" alt="Control Tab" />
-<br/><br/>
-<img src="screenshot4.png" alt="Settings" />
-<br/><br/>
-<img src="screenshot5.png" alt="About Dialog" />
+  <a href="https://github.com/jegly/cpu-power-manager/actions/workflows/build.yml"><img src="https://github.com/jegly/cpu-power-manager/actions/workflows/build.yml/badge.svg" alt="Build" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
 </p>
 
----
+<p align="center">
+  <img src="screenshots/power.png" width="640" alt="Power page with a mode for battery and one for mains power" />
+</p>
+
+Pick one mode for battery and one for when you are plugged in. TLP applies them and switches between
+them by itself, also at startup and with the window closed.
+
+## Modes
+
+| Mode | CPU on Intel | CPU on AMD and others | Devices |
+|---|---|---|---|
+| **Performance** | Full speed | Boost on | Always awake |
+| **Balanced** | Full speed when needed | Boost on | TLP's standard: sleep on battery |
+| **Power Saver** | Capped at 60 % | Boost off | Sleep when idle |
+| **Longest Battery** | Capped at 40 % | Boost off | Deepest sleep |
+
+Hover over a mode to see what it does. After you have used a battery mode for five minutes, its button also
+shows about how long the battery would last in it, based on what your laptop drew in that mode.
+
+Each mode also sets the energy preference, platform profile, Wi-Fi power saving and PCIe link power,
+where the laptop has them.
+
+On Intel the app limits the CPU by percentage and leaves turbo on. With turbo off, a laptop CPU drops
+to its base clock, and some laptops set that as low as 800 MHz.
 
 ## Features
 
-### Monitor Tab
-- **System Overview dashboard** — 4-column grid of live metric cards: Avg Frequency, CPU Usage, Temperature, Governor, Turbo Boost, Power Draw, Battery, Fan Speed
-- **60-second CPU usage graph** — Cairo-rendered area chart with Dracula purple fill
-- **Per-core status panel** — every core shows: frequency, governor, usage bar, usage %, temperature, P-core / E-core label, online/offline toggle
-- **Intel hybrid CPU support** — P-cores and E-cores handled gracefully; missing sysfs files are silently skipped
+- **Battery:** percentage, time left, power draw with a graph, health and charge cycles
+- **Charge limit:** stop at 60 to 95 % to slow battery wear, with a button to charge to full once
+- **Fan control on ThinkPads:** automatic, a fixed speed, or by temperature
+- **Top bar icon (optional):** battery state, modes and fan speed in a menu, without opening the window
+- **Monitor:** CPU use, clock speeds, temperature, fan, and the settings the kernel is using
+- **Tuning:** change single settings, such as turbo or Wi-Fi power saving, separately for battery and mains
+- **Dock menu:** right-click the app's icon to switch the battery mode
 
-### Power & Thermal Data
-- **Intel RAPL power draw** — two-sample energy delta from `/sys/class/powercap/intel-rapl`, updated every second
-- **Battery status** — charge %, AC/battery detection, live power draw in watts, charge status string
-- **Fan speed** — first non-zero RPM from hwmon drivers
-- **Per-core temperatures** — reads `coretemp` hwmon driver labels ("Core 0", "Core 1" …)
-- **Critical temperature notifications** — desktop notification when CPU exceeds a configurable threshold
+<p align="center">
+  <img src="screenshots/fan.png" width="420" alt="Fan page" />
+  <img src="screenshots/battery.png" width="420" alt="Battery page" />
+</p>
+<p align="center">
+  <img src="screenshots/monitor.png" width="420" alt="Monitor page" />
+  <img src="screenshots/tuning.png" width="420" alt="Tuning page" />
+</p>
 
-### Control Tab
-- **Frequency sliders** — min/max sliders with Apply button; respects hardware limits
-- **AC / Battery auto-switch** — detects power-source change every second and applies the configured profile automatically
-- **Profile quick-switcher** — header popover for one-click switching
+<p align="center"><sub>Previews of the 2.0 layout with sample values.</sub></p>
 
-### Profile System
+## Install
 
-| Profile | Governor | Turbo | Best For |
-|---|---|---|---|
-| Performance | performance | Always on | Gaming, compilation |
-| Balanced | schedutil | Auto | Daily productivity |
-| Power Saver | powersave | Off | Battery life |
-| Silent | powersave | Off, ≤2 GHz | Quiet operation |
-
-- **Custom profiles** — create, name, and persist profiles; appear in all menus after restart
-
-### Settings
-- Launch at Login — writes `~/.config/autostart/cpu-power-manager.desktop`
-- Minimize to Tray on Close — hides the window instead of quitting
-- Auto-Apply Profile on Startup — restores last used profile
-- Critical Temperature Notification — toggle + configurable °C threshold
-- **Display Size** — Small / Normal / Large / X-Large; scales the entire UI instantly without restart
-- AC and Battery profile selection for auto-switching
-
-### System Tray
-- Status icon via **StatusNotifierItem** (pure-Rust `zbus`, no C libdbus headers required)
-- Menu: Show/Hide Window and Quit
-- Fails gracefully when no DBus session bus is available
-
-### UI & Design
-- Full **Dracula colour palette** throughout — backgrounds, text, accents, status colours, graph, scrollbars
-- **macOS-style circular traffic-light buttons** — Cairo-drawn 13 px dots (red/yellow/green) with hover dimming
-- GTK4 + Rust — no Electron, no Python, small binary
-- Responsive layout with scrollable per-core panel
-
----
-
-## System Requirements
-
-- Linux kernel 4.4+ with `cpufreq` support
-- GTK4 4.10+
-- libadwaita 1.5+
-- PolicyKit (for privilege escalation)
-- Intel or AMD CPU with frequency scaling support
-
-### Supported CPU Drivers
-- `intel_pstate` — Intel processors including 12th gen+ hybrid (P/E-core)
-- `amd_pstate` — AMD processors
-- `acpi-cpufreq` — fallback for older systems
-
----
-
-## Installation
-
-### From .deb Package (Debian/Ubuntu)
+Ubuntu 24.04 or newer. Download the `.deb` from [Releases](https://github.com/jegly/cpu-power-manager/releases), then:
 
 ```bash
-sudo dpkg -i cpu-power-manager_1.0.3_amd64.deb
-sudo apt-get install -f
+sudo apt install ./cpu-power-manager_*.deb
 ```
 
-### From Source
+**This removes `power-profiles-daemon`,** because TLP can't be installed next to it. The Power Mode
+switch in Ubuntu's Quick Settings goes away, and this app takes its place.
 
-**Debian/Ubuntu dependencies (Trixie 13/Plucky Puffin 25.04):**
-```bash
-sudo apt install build-essential cargo rustc libgtk-4-dev \
-    libadwaita-1-dev libglib2.0-dev pkg-config polkitd
-```
-**Debian/Ubuntu dependencies (Bookworm 12/Noble Numbat 24.04 LTS):**
-```bash
-sudo apt install build-essential cargo rustc libgtk-4-dev \
-    libadwaita-1-dev libglib2.0-dev pkg-config policykit-1
-```
-
-**Fedora:**
-```bash
-sudo dnf install gtk4-devel libadwaita-devel glib2-devel rust cargo pkgconfig polkit
-```
-
-**Arch Linux:**
-```bash
-sudo pacman -S base-devel rust gtk4 libadwaita pkgconf polkit
-```
-
-#### Build and Install
+To go back to how Ubuntu was:
 
 ```bash
-git clone https://github.com/jegly/cpu-power-manager.git
-cd cpu-power-manager
-
-cargo build --release
-
-sudo cp target/release/cpu-power-manager /usr/local/bin/
-sudo cp assets/cpu-power-manager.desktop /usr/share/applications/
-sudo cp assets/com.cpupowermanager.policy /usr/share/polkit-1/actions/
-sudo cp assets/icon.svg /usr/share/icons/hicolor/scalable/apps/cpu-power-manager.svg
-sudo gtk-update-icon-cache /usr/share/icons/hicolor/
+sudo apt purge cpu-power-manager tlp
+sudo apt install power-profiles-daemon
 ```
 
-#### Building a .deb Package
+## Fan control
 
-```bash
-cargo install cargo-deb
-cargo deb
-# Output: target/debian/cpu-power-manager_*.deb
-```
+Works on ThinkPads only. The kernel driver keeps fan control off until you ask for it, so the first
+time, press **Turn On** on the Fan page and restart.
 
----
+- The fan can't be stopped, only slowed down.
+- At 90 °C the laptop takes the fan back until the CPU is below 80 °C, unless it already runs at top speed.
+- If the fan service stops or crashes, the fan goes back to automatic. The driver's own watchdog does the
+  same if the service hangs.
 
-## Running
+A fan that runs too slowly makes the laptop hotter and the CPU slower. Use fixed speeds with care.
 
-```bash
-# GUI — requires root for frequency/governor writes
-sudo -E cpu-power-manager
-
-# Start minimised to tray
-sudo -E cpu-power-manager --minimized
-```
-
-> Pass `-E` to `sudo` to preserve your `DBUS_SESSION_BUS_ADDRESS` so the system tray works correctly.
-
-### CLI
+## Command line
 
 ```bash
 cpu-power-manager status
-cpu-power-manager set-governor performance
-cpu-power-manager set-frequency 3000
-cpu-power-manager set-turbo true
-cpu-power-manager apply-profile balanced
-cpu-power-manager version
+cpu-power-manager set battery saver      # performance, balanced, saver, max
+cpu-power-manager set ac performance
+cpu-power-manager fan curve 50 80        # or: fan auto, fan fixed 4
 ```
 
----
+## How it works
 
-## Configuration
+The window and the icon run as your user. Changes go through a small helper that runs as root and only
+accepts a fixed list of settings. Switching modes and fan speed needs no password while you are logged in
+at the computer; tuning, the charge limit and resetting do.
 
-Config file: `~/.config/cpu-power-manager/config.toml`
+| File | What it holds |
+|---|---|
+| `/etc/tlp.d/90-cpu-power-manager.conf` | Your modes, tuning and charge limit, as TLP settings |
+| `/etc/cpu-power-manager/fan.conf` | The fan speed or curve, if you set one |
+| `/etc/modprobe.d/cpu-power-manager-fan.conf` | The driver option for fan control, once turned on |
+| `~/.local/state/cpu-power-manager/usage` | Average power draw of each battery mode, for the estimates |
 
-```toml
-[general]
-auto_start = true
-start_minimized = false
-minimize_to_tray = false
-auto_apply_on_startup = false
-last_profile = "balanced"
-critical_temp_notify = true
-polling_interval_ms = 1000
-temperature_unit = "celsius"
-ui_scale = "normal"           # small | normal | large | xlarge
+`/etc/tlp.conf` has the last word: a setting there wins over the app, and the app tells you when that
+happens. **Reset to TLP Defaults** in the menu removes the app's settings.
 
-[auto_tune]
-enabled = true
-ac_profile = "performance"
-battery_profile = "balanced"
-temp_threshold_high = 80
-temp_threshold_low = 60
-load_threshold_high = 70
-load_threshold_low = 30
+## Build
 
-[thermal]
-max_temp_celsius = 90
-emergency_temp_celsius = 95
+GitHub Actions builds, tests and packages every push. The package is under **Artifacts** on the run's page.
+Pushing a tag such as `v2.0.0` publishes a release.
 
-[monitoring]
-enable_graphs = true
-graph_history_seconds = 300
-show_per_core_stats = true
-```
+To build it yourself, you need Rust 1.92 or newer:
 
----
-
-## Troubleshooting
-
-**Can't change frequency/governor** — run with `sudo -E` and verify the cpufreq driver is loaded:
 ```bash
-cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver
+sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev
+./build.sh
 ```
 
-**System tray not appearing** — run with `sudo -E` to preserve `DBUS_SESSION_BUS_ADDRESS`.
+## Coming from version 1
 
-**Temperature not showing** — install `lm-sensors` and run `sudo sensors-detect`.
-
-**E-core frequencies showing 0 MHz** — expected on Intel 12th gen+ hybrid CPUs; E-cores share a policy group and don't expose individual `scaling_cur_freq` files.
-
----
-
-## Roadmap
-
-- [ ] GPU frequency monitoring
-- [ ] Fan curve control
-- [ ] Profile import/export
-- [ ] Integration with `power-profiles-daemon`
-
----
-
-## Acknowledgements
-
-- Dracula Theme — [draculatheme.com](https://draculatheme.com/)
-- Inspired by [auto-cpufreq](https://github.com/AdnanHodzic/auto-cpufreq) and [Watt](https://github.com/NotAShelf/watt)
-- GTK4 and libadwaita by [GNOME](https://www.gnome.org/)
-
----
+- No more `sudo -E`: start it like any other app.
+- Custom profiles, switching single CPU cores off and the high temperature notification are gone.
+- `set-governor`, `set-frequency`, `set-turbo` and `apply-profile` are replaced by `set`.
+- `~/.config/cpu-power-manager/config.toml` is no longer used and can be deleted.
 
 ## License
 
-GNU General Public License v3.0 — see [LICENSE](LICENSE) for details.
-
-> **Note:** Changing CPU frequencies and governors requires root privileges. Use with care.
+[MIT](LICENSE)

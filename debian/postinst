@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    # Version 1 had a service that did nothing. Clear the link it left behind.
+    old=/etc/systemd/system/multi-user.target.wants/cpu-power-manager.service
+    if [ -L "$old" ] && [ ! -e "$old" ]; then
+        rm -f "$old" || true
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0

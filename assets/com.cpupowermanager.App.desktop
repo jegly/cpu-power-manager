@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=CPU Power Manager
+GenericName=Power Settings
+Comment=Power modes, battery care and fan control
+Exec=cpu-power-manager
+Icon=com.cpupowermanager.App
+Terminal=false
+Categories=System;Settings;HardwareSettings;
+Keywords=battery;power;cpu;tlp;fan;performance;charge;
+StartupNotify=true
+Actions=battery-balanced;battery-saver;battery-max;
+
+[Desktop Action battery-balanced]
+Name=Battery: Balanced
+Exec=cpu-power-manager set battery balanced
+
+[Desktop Action battery-saver]
+Name=Battery: Power Saver
+Exec=cpu-power-manager set battery saver
+
+[Desktop Action battery-max]
+Name=Battery: Longest Battery
+Exec=cpu-power-manager set battery max

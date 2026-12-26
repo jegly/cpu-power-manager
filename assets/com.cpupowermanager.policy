@@ -6,36 +6,81 @@
   <vendor>CPU Power Manager</vendor>
   <vendor_url>https://github.com/jegly/cpu-power-manager</vendor_url>
 
-  <action id="com.cpupowermanager.setcpufreq">
-    <description>Set CPU frequency and governor</description>
-    <message>Authentication is required to change CPU frequency and governor settings</message>
+  <!-- The everyday choices need no password for the person sitting at the
+       computer, the same as Ubuntu's own power mode switch. The helper only
+       takes known values. -->
+
+  <action id="com.cpupowermanager.set-mode">
+    <description>Change the power mode</description>
+    <message>Authentication is needed to change the power mode</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>yes</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/cpu-power-manager</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/cpu-power-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set-mode</annotate>
   </action>
 
-  <action id="com.cpupowermanager.setturbo">
-    <description>Control CPU turbo boost</description>
-    <message>Authentication is required to enable or disable CPU turbo boost</message>
+  <action id="com.cpupowermanager.fan">
+    <description>Change the fan speed</description>
+    <message>Authentication is needed to change the fan speed</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>yes</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/cpu-power-manager</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/cpu-power-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">fan</annotate>
   </action>
 
-  <action id="com.cpupowermanager.setcore">
-    <description>Online/offline CPU cores</description>
-    <message>Authentication is required to enable or disable CPU cores</message>
+  <action id="com.cpupowermanager.full-charge">
+    <description>Charge the battery to full once</description>
+    <message>Authentication is needed to charge past the limit</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/cpu-power-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">full-charge</annotate>
+  </action>
+
+  <!-- These ask for a password. -->
+
+  <action id="com.cpupowermanager.apply">
+    <description>Change power settings</description>
+    <message>Authentication is needed to change power settings</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/cpu-power-manager</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/cpu-power-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">apply</annotate>
+  </action>
+
+  <action id="com.cpupowermanager.reset">
+    <description>Reset power settings</description>
+    <message>Authentication is needed to reset the power settings</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/cpu-power-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">reset</annotate>
+  </action>
+
+  <action id="com.cpupowermanager.fan-enable">
+    <description>Turn on fan control</description>
+    <message>Authentication is needed to turn on fan control</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/cpu-power-manager-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">fan-enable</annotate>
   </action>
 </policyconfig>

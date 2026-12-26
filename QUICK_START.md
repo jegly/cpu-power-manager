@@ -1,66 +1,19 @@
-# Quick Start Guide
+# Quick start
 
-## Installation ( still in beta )
+1. Download the `.deb` from [Releases](https://github.com/jegly/cpu-power-manager/releases) and install it:
 
-### Option 1: Install from Release `.deb` (Recommended for Debian/Ubuntu)
-Download the latest `.deb` from [Releases](https://github.com/globalcve/cpu-power-manager/releases):
-wget https://github.com/globalcve/cpu-power-manager/releases/download/1.0.0-1/cpu-power-manager_1.0.0-1_amd64.deb
-sudo dpkg -i cpu-power-manager_1.0.0-1_amd64.deb
-sudo apt-get install -f   # fix dependencies if needed
+   ```bash
+   sudo apt install ./cpu-power-manager_*.deb
+   ```
 
-### Option 2: Build and Install Manually (From Source)
-git clone https://github.com/globalcve/cpu-power-manager.git
-cd cpu-power-manager
-./build.sh
-sudo ./install.sh
+2. Open **CPU Power Manager** and pick a mode under **On battery** and one under **Plugged in**.
+   Power Saver on battery and Balanced when plugged in suit most people.
 
-### Option 3: Build Your Own `.deb`
-run option 2 before this.
+3. Plugged in most of the time? Turn on **Limit charging** on the Battery page and press **Apply**.
 
-cargo install cargo-deb
-cd cpu-power-manager
-cargo deb
-sudo dpkg -i target/debian/cpu-power-manager_*.deb
+4. Want quick access? Turn on the top bar icon at the bottom of the Power page.
 
-## First Run
-Launch from application menu or run:
-cpu-power-manager
-Grant PolicyKit permissions when prompted. The dashboard will display current CPU information, real-time frequency, temperature, and active governor.
+If something misbehaves on battery, such as Wi-Fi or a USB dock, change that one setting on the Tuning page,
+or use **Reset to TLP Defaults** in the menu.
 
-## Quick Actions
-Apply a Profile:
-- Performance: Maximum CPU performance
-- Balanced: Good balance of power and performance
-- Power Saver: Extended battery life
-- Silent: Quiet operation
-
-Command Line Usage:
-cpu-power-manager status
-cpu-power-manager set-governor performance
-cpu-power-manager set-turbo true
-cpu-power-manager apply-profile balanced
-
-## Configuration
-Edit `~/.config/cpu-power-manager/config.toml` to customize:
-- Auto-start behavior
-- Temperature thresholds
-- Auto-tuning settings
-- Monitoring options
-
-## Troubleshooting
-"Permission denied" errors:
-sudo apt install policykit-1
-Ensure your user is in the `sudo` or `wheel` group.
-
-CPU frequency not changing:
-cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_driver
-cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
-echo performance | sudo tee /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
-
-Application won't start:
-pkg-config --modversion gtk4
-cpu-power-manager --debug
-Check logs: `~/.local/share/cpu-power-manager/app.log`
-
-## Support
-GitHub Issues: https://github.com/globalcve/cpu-power-manager/issues
+See [README.md](README.md) for the rest.

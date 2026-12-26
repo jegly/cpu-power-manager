@@ -1,0 +1,20 @@
+[Unit]
+Description=Fan control for CPU Power Manager
+# Only exists while a fan speed or curve is set.
+ConditionPathExists=/etc/cpu-power-manager/fan.conf
+
+[Service]
+ExecStart=/usr/libexec/cpu-power-manager-helper fan-service
+# Runs however the service ended, so the fan never stays at a fixed speed.
+ExecStopPost=/usr/libexec/cpu-power-manager-helper fan-release
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target
