@@ -51,3 +51,15 @@
 flowboxchild {
   padding: 0;
 }
+
+/* Glass mode. The see-through window colour itself is set in src/glass.rs. */
+window.glassy {
+  background-image: none;
+}
+
+/* The thin light edge that makes it look like glass. */
+window.glassy headerbar {
+  background: none;
+  border-bottom: 1px solid alpha(currentColor, 0.09);
+  box-shadow: inset 0 1px 0 alpha(white, 0.05);
+}

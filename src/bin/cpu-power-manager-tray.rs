@@ -214,8 +214,22 @@ impl ksni::Tray for Icon {
         );
         menu.push(
             StandardItem {
-                label: "Hide This Icon".into(),
+                label: "Turn Off This Icon".into(),
                 activate: Box::new(|icon: &mut Self, _| icon.send(Event::Hide)),
+                ..Default::default()
+            }
+            .into(),
+        );
+        menu.push(
+            StandardItem {
+                label: "Quit".into(),
+                activate: Box::new(|icon: &mut Self, _| {
+                    // The window is a program of its own.
+                    let mut command = Command::new("cpu-power-manager");
+                    command.arg("--quit");
+                    run_in_background(command);
+                    icon.send(Event::Quit);
+                }),
                 ..Default::default()
             }
             .into(),

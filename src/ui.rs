@@ -1,15 +1,18 @@
 //! The window. Its layout is in resources/window.ui; this file fills it in.
 
+use crate::glass::Glass;
 use adw::prelude::*;
 use cpm::fan::{self, Level, Plan, Support};
 use cpm::sys::{Active, Battery, CpuTime, Hardware, Sys};
 use cpm::text::{power_status, time_left};
 use cpm::tlp::{self, Mode, Source, State, TUNINGS};
-use cpm::usage::{about, Recorder, Usage};
+use cpm::usage::{about, state_dir, Recorder, Usage};
 use cpm::{client, tray};
 use gtk::{cairo, gdk, gio, glib};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
+use std::fs;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
@@ -60,6 +63,10 @@ pub struct Ui {
     was_discharging: Cell<bool>,
     /// Measures what each battery mode draws.
     recorder: RefCell<Recorder>,
+    /// Set while the message about closing is open or has been answered with Close.
+    closing: Cell<bool>,
+    /// Holds the see-through window colour.
+    glass_css: gtk::CssProvider,
     cpu_history: History,
     power_history: History,
 }
@@ -99,6 +106,8 @@ impl Ui {
             smooth_watts: Cell::new(None),
             was_discharging: Cell::new(false),
             recorder: RefCell::new(Recorder::default()),
+            closing: Cell::new(false),
+            glass_css: gtk::CssProvider::new(),
             cpu_history: History::default(),
             power_history: History::default(),
         });
@@ -148,6 +157,8 @@ impl Ui {
         self.set_up_battery();
         self.set_up_fan();
         self.set_up_tray();
+        self.set_up_closing();
+        self.set_up_glass();
 
         let cpu_group: adw::PreferencesGroup = self.get("cpu_group");
         let model = glib::markup_escape_text(&self.sys.cpu_model());
@@ -295,6 +306,12 @@ impl Ui {
     fn set_up_tray(self: &Rc<Self>) {
         let row: adw::SwitchRow = self.get("tray");
         row.set_active(tray::is_enabled());
+        if tray::is_enabled() {
+            // Brings the icon back after Quit.
+            if let Err(error) = tray::start() {
+                eprintln!("Could not start the top bar icon: {error}");
+            }
+        }
         let ui = Rc::downgrade(self);
         row.connect_active_notify(move |row| {
             let Some(ui) = ui.upgrade() else {
@@ -308,6 +325,71 @@ impl Ui {
                 ui.toast(&format!("Could not change the icon: {error}"));
             }
         });
+    }
+
+    fn set_up_glass(self: &Rc<Self>) {
+        if let Some(display) = gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &self.glass_css,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+        let glass = Glass::load();
+        let row: adw::ExpanderRow = self.get("glass");
+        let opacity: adw::SpinRow = self.get("glass_opacity");
+        row.set_enable_expansion(glass.on);
+        // Switching it on also opens the row. Keep it closed at the start.
+        row.set_expanded(false);
+        opacity.set_value(f64::from(glass.opacity));
+        self.show_glass();
+
+        let ui = Rc::downgrade(self);
+        row.connect_enable_expansion_notify(move |_| {
+            if let Some(ui) = ui.upgrade() {
+                ui.glass_edited();
+            }
+        });
+        let ui = Rc::downgrade(self);
+        opacity.connect_value_notify(move |_| {
+            if let Some(ui) = ui.upgrade() {
+                ui.glass_edited();
+            }
+        });
+        let ui = Rc::downgrade(self);
+        adw::StyleManager::default().connect_high_contrast_notify(move |_| {
+            if let Some(ui) = ui.upgrade() {
+                ui.show_glass();
+            }
+        });
+    }
+
+    /// The glass mode the controls show.
+    fn glass(&self) -> Glass {
+        let row: adw::ExpanderRow = self.get("glass");
+        let opacity: adw::SpinRow = self.get("glass_opacity");
+        Glass {
+            on: row.enables_expansion(),
+            opacity: opacity.value().round() as u8,
+        }
+    }
+
+    fn show_glass(&self) {
+        let glass = self.glass();
+        // High contrast is there to make text easy to read, so it wins.
+        if glass.on && !adw::StyleManager::default().is_high_contrast() {
+            self.glass_css.load_from_string(&glass.css());
+            self.window.add_css_class("glassy");
+        } else {
+            self.window.remove_css_class("glassy");
+        }
+    }
+
+    fn glass_edited(&self) {
+        self.show_glass();
+        if let Err(error) = self.glass().save() {
+            self.toast(&format!("Could not save glass mode: {error}"));
+        }
     }
 
     // Saved choices
@@ -523,6 +605,65 @@ impl Ui {
                 if let (Some(ui), "reset") = (ui.upgrade(), response.as_str()) {
                     ui.run_helper(vec!["reset".into()], "Back to TLP defaults");
                 }
+            },
+        );
+    }
+
+    /// Says what stays on when the window closes. Shown once, unless asked for again.
+    fn set_up_closing(self: &Rc<Self>) {
+        let ui = Rc::downgrade(self);
+        self.window.connect_close_request(move |_| {
+            let Some(ui) = ui.upgrade() else {
+                return glib::Propagation::Proceed;
+            };
+            if ui.closing.get() || close_note_seen() {
+                return glib::Propagation::Proceed;
+            }
+            ui.closing.set(true);
+            ui.show_close_note();
+            glib::Propagation::Stop
+        });
+    }
+
+    fn show_close_note(self: &Rc<Self>) {
+        let mut body = String::from(if self.saved.borrow().is_some() {
+            "TLP keeps using your power settings with this window closed, and after a restart. \
+             To undo them, choose Reset to TLP Defaults in the menu."
+        } else {
+            "TLP keeps saving power in the background, with its own defaults."
+        });
+        if tray::is_enabled() {
+            body.push_str("\n\nThe top bar icon stays too. To close it, choose Quit in its menu.");
+        }
+        let dialog = adw::AlertDialog::new(Some("Your Power Settings Stay On"), Some(&body));
+        let hide = gtk::CheckButton::builder()
+            .label("Don't show this again")
+            .active(true)
+            .halign(gtk::Align::Center)
+            .build();
+        dialog.set_extra_child(Some(&hide));
+        dialog.add_response("cancel", "Cancel");
+        dialog.add_response("close", "Close");
+        dialog.set_response_appearance("close", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("close"));
+        dialog.set_close_response("cancel");
+        let ui = Rc::downgrade(self);
+        dialog.choose(
+            Some(&self.window),
+            None::<&gio::Cancellable>,
+            move |response| {
+                let Some(ui) = ui.upgrade() else {
+                    return;
+                };
+                if response.as_str() != "close" {
+                    ui.closing.set(false);
+                    return;
+                }
+                if hide.is_active() {
+                    remember_close_note();
+                }
+                // Once the message itself is gone, or older libadwaita closes that instead.
+                glib::idle_add_local_once(move || ui.window.close());
             },
         );
     }
@@ -819,6 +960,25 @@ fn apply_args(state: &State) -> Vec<String> {
     let mut args = vec!["apply".to_string()];
     args.extend(state.assignments());
     args
+}
+
+/// An empty file that exists once the message about closing has been seen.
+fn close_note_file() -> Option<PathBuf> {
+    Some(state_dir()?.join("close-note-seen"))
+}
+
+fn close_note_seen() -> bool {
+    close_note_file().is_some_and(|path| path.exists())
+}
+
+fn remember_close_note() {
+    let Some(path) = close_note_file() else {
+        return;
+    };
+    let dir = path.parent().map_or(Ok(()), fs::create_dir_all);
+    if let Err(error) = dir.and_then(|()| fs::write(&path, "")) {
+        eprintln!("Could not save the choice: {error}");
+    }
 }
 
 fn config_changed_at() -> FileTimes {

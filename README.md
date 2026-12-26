@@ -44,6 +44,7 @@ to its base clock, and some laptops set that as low as 800 MHz.
 - **Top bar icon (optional):** battery state, modes and fan speed in a menu, without opening the window
 - **Monitor:** CPU use, clock speeds, temperature, fan, and the settings the kernel is using
 - **Tuning:** change single settings, such as turbo or Wi-Fi power saving, separately for battery and mains
+- **Glass mode:** the desktop shows through the window. On by default, with adjustable opacity
 - **Dock menu:** right-click the app's icon to switch the battery mode
 
 <p align="center">
@@ -107,6 +108,7 @@ at the computer; tuning, the charge limit and resetting do.
 | `/etc/tlp.d/90-cpu-power-manager.conf` | Your modes, tuning and charge limit, as TLP settings |
 | `/etc/cpu-power-manager/fan.conf` | The fan speed or curve, if you set one |
 | `/etc/modprobe.d/cpu-power-manager-fan.conf` | The driver option for fan control, once turned on |
+| `~/.config/cpu-power-manager/appearance` | Glass mode |
 | `~/.local/state/cpu-power-manager/usage` | Average power draw of each battery mode, for the estimates |
 
 `/etc/tlp.conf` has the last word: a setting there wins over the app, and the app tells you when that

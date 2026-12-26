@@ -1,3 +1,4 @@
+mod glass;
 mod ui;
 
 use adw::prelude::*;
@@ -18,6 +19,7 @@ const USAGE: &str = "Usage:
   cpu-power-manager                        Open the window
   cpu-power-manager --page <name>          Open it on one of its pages:
                                            power, battery, monitor, fan, tuning
+  cpu-power-manager --quit                 Close the window. Power settings stay on
   cpu-power-manager status                 Show modes, battery and active settings
   cpu-power-manager set <battery|ac> <performance|balanced|saver|max>
   cpu-power-manager fan auto               Let the laptop control the fan
@@ -32,6 +34,7 @@ fn main() -> ExitCode {
     match args.as_slice() {
         [] => open_window(None),
         ["--page", page] if PAGES.contains(page) => open_window(Some(page)),
+        ["--quit"] => close_window(),
         // Version 1 started itself like this at login. TLP does that job now.
         ["--minimized" | "-m"] => ExitCode::SUCCESS,
         ["status"] => {
@@ -92,7 +95,7 @@ fn open_window(page: Option<&str>) -> ExitCode {
             .activate(|app: &adw::Application, _, _| app.quit())
             .build(),
     ]);
-    app.set_accels_for_action("app.quit", &["<Control>q"]);
+    app.set_accels_for_action("window.close", &["<Control>q"]);
 
     // With a window already open, that one has to change page.
     if let Some(page) = page {
@@ -106,6 +109,23 @@ fn open_window(page: Option<&str>) -> ExitCode {
     } else {
         ExitCode::FAILURE
     }
+}
+
+/// Closes the window if one is open, without the message about settings.
+fn close_window() -> ExitCode {
+    let app = adw::Application::builder()
+        .application_id(APP_ID)
+        // Only looks for a running app, never becomes one.
+        .flags(gio::ApplicationFlags::IS_LAUNCHER)
+        .build();
+    if app.register(gio::Cancellable::NONE).is_ok() && app.is_remote() {
+        app.activate_action("quit", None);
+        if let Some(bus) = app.dbus_connection() {
+            // Without this the program could end before the request is sent.
+            let _ = bus.flush_sync(gio::Cancellable::NONE);
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 /// A menu action that works on the window.

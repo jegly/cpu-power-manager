@@ -13,6 +13,10 @@
 
 4. Want quick access? Turn on the top bar icon at the bottom of the Power page.
 
+Closing the window or choosing **Quit** in the icon's menu leaves your power settings on. **Quit** also closes
+the window; the icon comes back at the next login or when you open the app. **Turn Off This Icon** removes it until
+you turn it on again.
+
 If something misbehaves on battery, such as Wi-Fi or a USB dock, change that one setting on the Tuning page,
 or use **Reset to TLP Defaults** in the menu.
 
