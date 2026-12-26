@@ -107,6 +107,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             xvfb xauth dbus-x11 imagemagick adwaita-icon-theme
           systemctl is-enabled cpu-power-manager-fan.service
+          systemctl is-active tlp.service
 
       - name: Command line
         run: |
