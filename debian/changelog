@@ -1,3 +1,9 @@
+cpu-power-manager (2.0.1-1) unstable; urgency=medium
+
+  * Always show Fan in the top bar menu, start TLP on install
+
+ -- JEGLY <jjjegly@gmail.com>  Sat, 26 Dec 2026 11:08:37 +0000
+
 cpu-power-manager (2.0.0-1) unstable; urgency=medium
 
   * Rebuilt as a front end for TLP. Modes are applied by TLP, also at startup and with the
