@@ -2,10 +2,16 @@ name: Build
 
 on:
   push:
-    branches: [main, "v2*"]
-    tags: ["v*"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
+  # The Release workflow runs the same build and checks.
+  workflow_call:
+    inputs:
+      version:
+        description: "Version to build. Empty keeps the one in Cargo.toml."
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -25,6 +31,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the changelog is made from the commits since the last tag
+
+      - name: Set the version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 .github/ci/version.py set "$VERSION"
 
       - name: Install build tools
         run: |
@@ -144,23 +158,3 @@ jobs:
         run: |
           sudo apt-get purge -y cpu-power-manager
           test ! -e /etc/cpu-power-manager
-
-  # Pushing a tag like v2.0.0 publishes the package.
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: check
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: deb
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          sha256sum ./*.deb | tee SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" ./*.deb SHA256SUMS \
-            --title "CPU Power Manager ${GITHUB_REF_NAME#v}" --generate-notes
